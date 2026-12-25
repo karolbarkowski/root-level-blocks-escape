@@ -3,8 +3,7 @@ using UnityEngine;
 namespace BlocksEscape
 {
     // A tile in the level picker's grid: shows a level number (WorldLabel) and, once that level is solved, the solved
-    // model (green top with a check) instead of the plain one. Both meshes come from scenery.py (LevelTile and
-    // LevelTileDone), wired by "Blocks Escape/Build Scenery From Blender".
+    // picture (with a check) instead of the plain one. Both come from farm_props.py, wired by FarmSetup.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(WorldLabel))]
     public sealed class LevelTile : MonoBehaviour

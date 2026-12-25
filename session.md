@@ -33,9 +33,8 @@ cluttering the board.
   abstract; players would have to learn it.
 
 ## Context from this session
-- Frozen blocks sleep (eyes painted shut via `<Animal>_Sleep_Albedo.png`) with a wake counter bubble; axis-locked
+- Frozen blocks sleep (eyes shut) with a wake counter bubble; axis-locked
   blocks carry a double arrow. Sizes live in `Prefabs/Block/BlockStatusArt.asset`.
-- Art pipeline: `Game/BlocksEscape/Blender/animals.py` and `scenery.py`, then the Unity menus
-  "Blocks Escape/Build Models From Blender" and "Build Scenery From Blender".
+- Art pipeline: see `Game/BlocksEscape/Blender/README.md`.
 - Destroy is deferred in Play mode, and objects destroyed from the Unity MCP command runner during Play mode may not
   get removed at all: test board changes in Edit mode or detach-and-hide before destroying.
