@@ -4,7 +4,7 @@
 import bpy, bmesh, math, random, sys, numpy as np
 from mathutils import Vector, Matrix, noise as mnoise
 args = sys.argv[sys.argv.index("--")+1:]; OUT = args[0]
-FONT = os.path.abspath(os.path.join(HERE, "..", "Assets", "Fonts", "Fredoka-SemiBold.ttf"))
+FONT = os.path.abspath(os.path.join(HERE, "..", "Assets", "Fonts", "SupplyCenter.ttf"))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 sc = bpy.context.scene; COL = sc.collection; R = random.Random(4)
 def lin(h):

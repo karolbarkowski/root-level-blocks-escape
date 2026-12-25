@@ -11,7 +11,9 @@ while len(placed) < 150 and tries < 9000:
     placed.append((x, y)); q = R.random(); s = R.uniform(.62, 1.0)
     if q < (.84 if .25 < v < .78 else .62): tuft(x, y, s)
     else:
-        c = R.choice(("white", "white", "lemon", "pink", "blue", "orange")); flower(x, y, R.uniform(.20, .30), c)
+        c = R.choice(("white", "white", "lemon", "pink", "blue", "orange")); before = set(bpy.data.objects); flower(x, y, R.uniform(.20, .30), c)
+        if c == "lemon" and .22 < u < .42 and v < .12:  # would show from under a fence post; removed afterwards so the rest stays the same
+            print("SKIPPED", round(u, 3), round(v, 3)); [bpy.data.objects.remove(o) for o in set(bpy.data.objects) - before]
         if R.random() < .6: tuft(x+R.uniform(-.3, .3), y+.12, .6, 5)
 for i in range(260):  # flat little leaves: brush strokes in the lawn
     x, y = at(R.uniform(-.03, 1.03), R.uniform(-.02, 1.03))

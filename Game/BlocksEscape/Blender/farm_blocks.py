@@ -254,26 +254,7 @@ def dog_head(p, fx, fy, top, cells):
     p.dome(T(fx, fy-.155, top-.02), (.225, .165, .15), flat(17), 20, 10); p.dome(T(fx, fy-.065, top+.095), (.082, .06, .055), const("#2B2A33"), 12, 8)
     eyes(p, fx, fy, top-.004, .215, .12, 102, 102, lift=.018)
     for sx in (-1, 1): p.dome(T(fx+sx*.375, fy+.215, top-.0) @ Rz(180+sx*24) @ Rx(-10), (.12, .22, .06), const("#546B92"), 12, 8, cut=-2, mod=leaf)
-def cow_tail(p, tail, top):
-    if tail is None: return
-    c, d, q = tail["c"], tail["dir"], tail["perp"]; pts = []
-    for i in range(9):
-        t = i/8; o = c + d*(.34 - .52*t) + q*(.10*math.sin(t*4.2)); pts.append((o[0], o[1], top + .035))
-    a, b = swatch("#EFE6D8"), swatch("#3A3436")
-    p.tube(pts, [.034]*6 + [.05, .062, .04], lambda t: a if t < .7 else b)
-def pig_tail(p, tail, top):
-    if tail is None: return
-    c, d, q = tail["c"], tail["dir"], tail["perp"]; pts = []; n = 19
-    for i in range(n):
-        t = i/(n-1); a = t*math.pi*3.0; r = .125 - .05*t; o = c + d*(.12 + r*math.cos(a)) + q*(r*math.sin(a)); pts.append((o[0], o[1], top - .0 + .10*t))
-    s = swatch("#F4708F"); p.tube(pts, [.040]*(n-4) + [.038, .034, .028, .02], lambda t: s)
-def tube_tail(base, tip, r0=.040, r1=.06, L=.52, curl=.10, seg=9):
-    def fn(p, tail, top):
-        if tail is None: return
-        c, d, q = tail["c"], tail["dir"], tail["perp"]; pts = []
-        for i in range(seg): t = i/(seg-1); o = c + d*(.34 - L*t) + q*(curl*math.sin(t*4.2)); pts.append((o[0], o[1], top + .035))
-        a, b = swatch(base), swatch(tip); p.tube(pts, [r0 + (r1-r0)*(i/(seg-1))**2 for i in range(seg-1)] + [r1*.6], lambda t: a if t < .68 else b)
-    return fn
+# Only the sheep and the chicken have tails: a thin raised one reads as something rude on a block seen from above.
 def puff_tail(col, n, q0, spread):
     def fn(p, tail, top):
         if tail is None: return
@@ -286,9 +267,9 @@ def feather_tail(p, tail, top):
     for a, col in ((-34, "#F2A922"), (34, "#F2A922"), (0, "#FFE07A")): p.dome(T(c[0]-d[0]*.06, c[1]-d[1]*.06, top+.01) @ Rz(ang+a) @ T(0, .17, 0) @ Rx(10), (.085, .19, .05), const(col), 12, 8, cut=-2, mod=leaf)
 none = lambda *a: None
 
-ANIMALS = {"Cow": (Puffy(), cow_head, cow_tail, 15), "Pig": (Puffy(R=.30), pig_head, pig_tail, 16), "Chicken": (Puffy(R=.31), chicken_head, feather_tail, 21),
-    "Sheep": (Puffy(R=.29, GAP=.07, SCALLOP=.03), sheep_head, puff_tail("#FFF9EE", 5, .10, .09), None), "Horse": (Puffy(), horse_head, tube_tail("#5B3322", "#3F2417", .055, .085, .56, .07), 24),
-    "Cat": (Puffy(R=.29), cat_head, tube_tail("#FF9A3D", "#E0661A", .05, .058, .56, .13), 22), "Dog": (Puffy(R=.28), dog_head, tube_tail("#8FA6CC", "#FFFBF4", .055, .05, .40, .06), 23),
+ANIMALS = {"Cow": (Puffy(), cow_head, none, 15), "Pig": (Puffy(R=.30), pig_head, none, 16), "Chicken": (Puffy(R=.31), chicken_head, feather_tail, 21),
+    "Sheep": (Puffy(R=.29, GAP=.07, SCALLOP=.03), sheep_head, puff_tail("#FFF9EE", 5, .10, .09), None), "Horse": (Puffy(), horse_head, none, 24),
+    "Cat": (Puffy(R=.29), cat_head, none, 22), "Dog": (Puffy(R=.28), dog_head, none, 23),
     "HayBale": (Puffy(R=.17, HGT=.80, TOP=.05), none, none, None)}
 PADS = {"Cow": "#F4EBDB", "Pig": "#FFA9BD", "Chicken": "#FFD85E", "Sheep": "#CFE3C4", "Horse": "#A9683F", "Cat": "#FFAE5C", "Dog": "#A6BADB"}
 

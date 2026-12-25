@@ -10,7 +10,7 @@ namespace BlocksEscape
     {
         [SerializeField] GameObject sleepBubble;
         [SerializeField] GameObject axisArrow;
-        [Tooltip("Font of the turns-to-wake number (Fonts/Fredoka SDF).")]
+        [Tooltip("Font of the turns-to-wake number (Fonts/SupplyCenter SDF).")]
         [SerializeField] TMP_FontAsset font;
         [Tooltip("Bubble scale; the model is one cell across.")]
         [SerializeField, Min(0.1f)] float bubbleSize = 0.42f;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BlocksEscape
 {
-    // Text on 3D props (menu planks, the level sign, sleep bubbles) in the game font (Fonts/Fredoka SDF, built by
+    // Text on 3D props (menu planks, the level sign, sleep bubbles) in the game font (Fonts/SupplyCenter SDF, built by
     // "Blocks Escape/Build Game Font"). The text is a TextMeshPro child, centred on the child's origin by its letters'
     // shapes, with its face towards -Z like the props' fronts. The child is never saved: callers rebuild it on load.
     public static class WorldText

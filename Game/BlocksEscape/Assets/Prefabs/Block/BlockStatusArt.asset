@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.BlockStatusArt
   sleepBubble: {fileID: 4186501405516829689, guid: 200679691eb2b6c4d82ec6b88f59fe1e, type: 3}
   axisArrow: {fileID: 4727565845667026495, guid: f73e75b21b001e14b824ffca14d74be9, type: 3}
-  font: {fileID: 11400000, guid: e1d109573c9a2494394d28aa5d50b164, type: 2}
+  font: {fileID: 11400000, guid: 2689458dbaa01a74885868bfd2f4dd3c, type: 2}
   bubbleSize: 0.42
   bubbleHeight: 0.05
   bubbleForward: 0.05

@@ -19,7 +19,7 @@ namespace BlocksEscape.EditorTools
     {
         const string Root = "Assets/Farm", Models = Root + "/Models", Pictures = Root + "/Pictures", Materials = Root + "/Materials";
         const string Blocks = Root + "/Prefabs/Blocks", Props = Root + "/Prefabs/Props", Meshes = Root + "/Meshes", Ui = "Assets/Prefabs/Scenery";
-        const string FontPath = "Assets/Fonts/Fredoka SDF.asset", ScenePath = "Assets/Prefabs/Scenes/SampleScene.unity";
+        const string FontPath = "Assets/Fonts/SupplyCenter SDF.asset", ScenePath = "Assets/Prefabs/Scenes/SampleScene.unity";
         const string PictureName = "Picture";
         const float Pitch = 70f, FieldOfView = 30f; // the camera the pictures were rendered with
 
@@ -46,7 +46,7 @@ namespace BlocksEscape.EditorTools
         // Where a prop stands and how big, where that isn't as rendered: low enough to stay clear of most boards.
         static readonly Dictionary<string, (float u, float v, float scale)> Places = new()
         {
-            ["Barn"] = (1.0f, 0.055f, 0.82f), ["Pond"] = (0.03f, 0.062f, 0.88f), ["BushWhite"] = (0.205f, 0.142f, 0.95f),
+            ["Barn"] = (0.875f, 0.045f, 0.85f), ["Pond"] = (0.03f, 0.062f, 0.88f), ["BushWhite"] = (0.205f, 0.142f, 0.95f),
             ["RockFlat"] = (0.31f, 0.108f, 0.95f), ["Butterfly"] = (0.315f, 0.118f, 1f), ["BushPink"] = (0.415f, 0.06f, 1f),
         };
 
@@ -330,6 +330,7 @@ namespace BlocksEscape.EditorTools
                 if (picture is "Title" or "Sign") Set(anchor, ("viewportPoint", new Vector2(Info(picture).u, Info(picture).v)));
                 if (anchor.name == "Back Button") Set(anchor, ("viewportPoint", new Vector2(0.5f, 0.768f)));
                 if (anchor.name == "Level Range") size *= 0.6f;
+                if (anchor.transform.parent.name == "Main Page") size *= 1.2f;
                 if (anchor.name == "Next Page")
                 {
                     shown.sharedMesh = LoadMesh("ArrowRight");
@@ -434,6 +435,7 @@ namespace BlocksEscape.EditorTools
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return; }
             EditorUtility.CopySerialized(mesh, existing);
+            existing.UploadMeshData(false); // or the open editor keeps drawing the old shape
             EditorUtility.SetDirty(existing);
         }
 

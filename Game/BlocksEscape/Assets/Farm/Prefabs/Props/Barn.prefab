@@ -46,9 +46,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e56baece2e49d8446b9ed56fe9cac665, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.ScreenAnchor
-  viewportPoint: {x: 1, y: 0.055}
+  viewportPoint: {x: 0.875, y: 0.045}
   groundHeight: 0
-  size: 0.8284923
+  size: 0.8634436
   referenceScreenHeight: 20
   avoidBoard: 1
   keepInSafeArea: 0

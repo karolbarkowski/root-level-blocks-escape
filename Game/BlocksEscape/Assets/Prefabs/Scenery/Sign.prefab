@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.LevelSign
   board: {fileID: 0}
-  font: {fileID: 11400000, guid: e1d109573c9a2494394d28aa5d50b164, type: 2}
+  font: {fileID: 11400000, guid: 2689458dbaa01a74885868bfd2f4dd3c, type: 2}
   numberCenter: {x: 0, y: 1.15, z: 0.08}
   rotation: {x: 70, y: 0, z: 0}
   digitHeight: 0.8

@@ -31,6 +31,17 @@ def poly(name, m, pts, h, bevel=.05):
     bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x, y, 0)) for x, y in pts]); r = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, vec=(0, 0, h), verts=[v for v in r["geom"] if isinstance(v, bmesh.types.BMVert)]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return mesh(name, bm, m, False, 0, bevel)
 def text(s, size, M4, m, extr, bev, off=0, sp=1.04):
     c = bpy.data.curves.new("t", "FONT"); c.body = s; c.font = bpy.data.fonts.load(FONT, check_existing=True); c.size = size; c.extrude = extr; c.bevel_depth = bev; c.bevel_resolution = 5; c.offset = off; c.align_x = "CENTER"; c.align_y = "CENTER"; c.space_character = sp; c.materials.append(M[m]); o = bpy.data.objects.new("t", c); o.matrix_world = M4; COL.objects.link(o); return o
+def solid(ch, size, M4, m, extr, edge=0):
+    """A letter as one softly rounded lump, widened by edge. (Bevelling this font's sharp corners directly makes spikes.)"""
+    c = bpy.data.curves.new("t", "FONT"); c.body = ch; c.font = bpy.data.fonts.load(FONT, check_existing=True); c.size = size; c.extrude = extr; c.align_x = "CENTER"; c.align_y = "CENTER"
+    t = bpy.data.objects.new("t", c); COL.objects.link(t); bpy.context.view_layer.update(); flat = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t)
+    bm = bmesh.new()
+    for i in range(16 if edge else 1):
+        n = len(bm.verts); bm.from_mesh(flat); bm.verts.ensure_lookup_table(); a = math.radians(22.5*i); bmesh.ops.translate(bm, vec=(edge*math.cos(a), edge*math.sin(a), .004*(i % 3)), verts=bm.verts[n:])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); o = put(mesh("letter", bm, m), M4)
+    r = o.modifiers.new("r", "REMESH"); r.mode = "VOXEL"; r.voxel_size = .016; r.use_smooth_shade = True; q = o.modifiers.new("q", "SMOOTH"); q.factor = .5; q.iterations = 9 if edge else 14
+def letter(ch, size, M4, m, edge, extr, lift):
+    solid(ch, size, M4, "goldE", extr, edge); solid(ch, size, M4 @ T(0, .015, lift), m, extr+.03, edge*.25)
 def faceflower(X, s, c, leaves=4):
     for i in range(leaves): k = s*R.uniform(1.3, 1.9); put(R.choice((LA, LB)), X @ T(0, 0, -.06) @ Rot("Z", R.uniform(0, 360)) @ Rot("X", R.uniform(4, 22)) @ S3(k, k, k))
     a = R.uniform(0, 72)
@@ -82,24 +93,51 @@ def pond(x, y):
 def bush_of(s, cols, nf, seed): return lambda x, y: bush(x, y, s, cols, nf, seed)
 def flat_rock(x, y): rock(x, y, (.50, .42, .30), "rock", 77)
 def barn(x, y, opened=0.0):
-    B0 = T(x, y, 0) @ Rot("Z", 27)
-    for k in range(9): put(box("bplank", "red", .40, 3.2, 2.6, .025), B0 @ T(-1.7+k*.41, 1.0, 1.3))
-    put(box("btrim", "trim", 4.0, .26, .26, .04), B0 @ T(0, 2.66, 2.62)); put(box("btrim2", "trim", .26, 3.6, .26, .04), B0 @ T(-1.95, .95, 2.62)); put(box("btrim3", "trim", .22, .22, 2.7, .04), B0 @ T(-1.95, 2.66, 1.3))
-    D_ = B0 @ T(-.72, 1.32, 2.62)
-    for a, (w_, h) in (((0, .88), (1.96, .18)), ((0, -.88), (1.96, .18)), ((-.89, 0), (.18, 1.6)), ((.89, 0), (.18, 1.6))): put(box("frame", "trim", w_, h, .16, .03), D_ @ T(a[0], a[1], .06))
-    put(box("hole", "dark", 1.62, 1.62, .04, .0), D_ @ T(0, 0, .0))
+    """The front wall faces the viewer, down and to the left; the roof runs away from it. The game looks down so steeply that
+    an upright wall would be a thin strip, so the barn leans back up the screen (LEAN per unit of height)."""
+    LEAN = .62; YAW = -22; W2, EAVE, KNEE, TOP, DEPTH = 1.62, 1.55, 2.42, 2.86, 2.0; KX = 1.02  # half width, roof profile, length
+    old = set(bpy.data.objects); I = Matrix.Identity(4); UP = Rot("X", 90)  # UP stands a flat shape on the wall: its z points at the viewer
+    prof = [(-W2, 0), (W2, 0), (W2, EAVE), (KX, KNEE), (0, TOP), (-KX, KNEE), (-W2, EAVE)]
+    put(poly("wall", "red", prof, DEPTH, .02), T(0, DEPTH, 0) @ UP)
+    def edge(q):  # height of the wall at q
+        q = abs(q); return TOP+(KNEE-TOP)*q/KX if q < KX else KNEE+(EAVE-KNEE)*(q-KX)/(W2-KX)
+    n = 9; w = 2*W2/n
+    for i in range(n):
+        a = -W2+i*w+.012; b_ = a+w-.024; mid = [(0, TOP)] if a < 0 < b_ else []
+        put(poly("bplank", "red", [(a, .02), (b_, .02), (b_, edge(b_)-.02)] + mid + [(a, edge(a)-.02)], .07, .018), UP)
+    def bar(m, xa, za, xb, zb, w_, d, front):  # a board on the wall from one point to another
+        put(box("bar", m, math.hypot(xb-xa, zb-za)+w_*.55, w_, d, .03), UP @ T((xa+xb)/2, (za+zb)/2, front+R.uniform(0, .025)) @ Rot("Z", math.degrees(math.atan2(zb-za, xb-xa))))
+    for sx in (-1, 1): bar("trim", sx*(W2-.06), .06, sx*(W2-.06), EAVE-.05, .20, .14, .10)
+    # roof: rows of dark tiles on four slopes, a white board along the front edge
+    slopes = [((-W2-.20, EAVE-.26), (-KX, KNEE+.04)), ((-KX, KNEE+.04), (0, TOP+.08)), ((0, TOP+.08), (KX, KNEE+.04)), ((KX, KNEE+.04), (W2+.20, EAVE-.26))]
+    for (xa, za), (xb, zb) in slopes:
+        L = math.hypot(xb-xa, zb-za); ang = -math.degrees(math.atan2(zb-za, xb-xa)); S_ = T((xa+xb)/2, 0, (za+zb)/2) @ Rot("Y", ang)
+        put(box("under", "roof", L, DEPTH+.30, .10, .01), S_ @ T(0, DEPTH/2-.05, .02)); rows = max(2, round(L/.42)); cols = 5
+        for r_ in range(rows):
+            for c in range(cols): put(box("tile", "roof", L/rows+.05, (DEPTH+.30)/cols-.015, .09, .03), S_ @ T(-L/2+(r_+.5)*L/rows, -.20+(c+.5)*(DEPTH+.30)/cols, .09+R.uniform(0, .02)) @ Rot("Y", 5 if xa < 0 else -5))
+        bar("trim", xa, za+.07, xb, zb+.07, .20, .16, .27)
+    put(box("ridge", "roof", .22, DEPTH+.30, .14, .05), T(0, DEPTH/2-.05, TOP+.20))
+    def frame(cx, cz, w_, h, t):
+        for (xa, za), (xb, zb) in (((-1, 1), (1, 1)), ((-1, -1), (1, -1)), ((-1, -1), (-1, 1)), ((1, -1), (1, 1))): bar("trim", cx+xa*w_/2, cz+za*h/2, cx+xb*w_/2, cz+zb*h/2, t, .12, .13)
+    put(box("hole", "dark", .56, .52, .03, 0), UP @ T(0, 2.13, .085)); frame(0, 2.13, .62, .58, .11)  # hayloft window
+    for q in (-1, 1): bar("trim", -.24, 2.13-q*.22, .24, 2.13+q*.22, .08, .08, .12)
+    DW, DH = 1.62, 1.36; put(box("hole", "dark", DW, DH, .03, 0), UP @ T(0, DH/2+.02, .085))
+    for (xa, za), (xb, zb) in (((-DW/2, 0), (-DW/2, DH)), ((DW/2, 0), (DW/2, DH)), ((-DW/2, DH), (DW/2, DH))): bar("trim", xa, za+.04, xb, zb+.04, .14, .14, .13)
     if opened:
-        for i in range(70): a = R.uniform(0, 6.28); q = R.uniform(.1, .62); put(HY[i % 4], D_ @ T(q*math.cos(a), -.30+.55*q*math.sin(a), .16-.18*q) @ Rot("Z", R.uniform(0, 360)) @ Rot("X", -72))
-        put(sphere("hays", "hay", 4, .2, 3, 3), D_ @ T(0, -.35, -.05) @ S3(.72, .42, .16))
-    for sx in (-1, 1):  # two leaves on hinges at the frame's sides
-        H_ = D_ @ T(sx*.80, 0, .08) @ Rot("Y", sx*opened)
-        put(box("leaf", "red", .78, 1.58, .07, .02), H_ @ T(-sx*.39, 0, 0))
-        for cx, cy, w_, h in ((-.39, .72, .78, .13), (-.39, -.72, .78, .13), (-.07, 0, .13, 1.5), (-.71, 0, .13, 1.5)): put(box("lt", "trim", w_, h, .10, .02), H_ @ T(sx*cx, cy, .02))
-        put(box("lx", "trim", 1.42, .11, .09, .02), H_ @ T(-sx*.39, 0, .02) @ Rot("Z", sx*65))
-    for i in range(5):
-        for j in range(7): put(box("tile", "roof", .62, .56, .10, .04), B0 @ T(.72+i*.60, 2.5-j*.50, 3.05+i*.16) @ Rot("Y", -15) @ Rot("X", 5))
+        for i in range(90): put(HY[i % 4], T(R.uniform(-.62, .62), -.12-R.uniform(0, .16), R.uniform(.0, .55)) @ Rot("Y", R.uniform(-75, 75)) @ Rot("X", R.uniform(-5, 25)))
+    for sx in (-1, 1):  # two leaves on hinges at the frame's sides, opening towards the viewer
+        H_ = T(sx*DW/2, -.13, .04) @ Rot("Z", sx*opened) @ UP; lw, lh = DW/2-.02, DH-.06; c = -sx*lw/2
+        put(box("leaf", "red", lw, lh, .06, .02), H_ @ T(c, lh/2, 0))
+        for cx, cy, w_, h in ((c, .07, lw, .13), (c, lh-.07, lw, .13), (c, lh/2, lw, .11), (-sx*.065, lh/2, .13, lh), (-sx*(lw-.065), lh/2, .13, lh)): put(box("lt", "trim", w_, h, .11, .02), H_ @ T(cx, cy, .02+R.uniform(0, .02)))
+        for cy in (lh*.28, lh*.72):
+            for q in (-1, 1): put(box("lx", "trim", math.hypot(lw-.2, lh/2-.2), .085, .09, .015), H_ @ T(c, cy, .015) @ Rot("Z", q*math.degrees(math.atan2(lh/2-.2, lw-.2))))
+    put(box("extent", "trim", 2*W2+.6, DEPTH+1.1, TOP+.3, 0), T(0, DEPTH/2-.45, TOP/2+.1)); bpy.context.view_layer.update()  # the same picture size, open or shut
+    LEANED = T(x, y, 0) @ Matrix(((1, 0, 0, 0), (0, 1, LEAN, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ Rot("Z", YAW)
+    for o in set(bpy.data.objects) - old:  # objects can't hold a slant, their meshes can
+        o.data = o.data.copy(); o.data.transform(LEANED @ o.matrix_world); o.matrix_world = I
+        if o.name.startswith("extent"): o.hide_render = True
 def fence(x, y):
-    n = 6; W_ = 6.6; xs = [x - W_/2 + W_*i/(n-1) for i in range(n)]
+    n = 6; W_ = 6.6; xs = [x - W_/2 + W_*i/(n-1) for i in range(1, n)]  # the first place would stand in the pond
     for q in xs: put(box("post", "wood", .30, .30, 1.10, .07), T(q, y, .5) @ Rot("Z", R.uniform(-5, 5)))
     for a, b_ in zip(xs, xs[1:]):
         for z in (.36, .76): put(box("rail", "wood", b_-a+.1, .10, .19, .04), T((a+b_)/2, y, z) @ Rot("Y", R.uniform(-1.5, 1.5)))
@@ -152,9 +190,9 @@ def title(x, y):
     xs = [-2.12, -1.50, -.96, -.22, .28, 1.02, 1.56, 2.12]
     for ch, q in zip("OUTOFTHE", xs):
         L_ = Fm @ T(q, .95 - .075*q*q, .20) @ Rot("Z", -8.5*q)
-        text(ch, 1.02, L_, "goldE", .05, .06, .06); text(ch, 1.02, L_ @ T(0, .015, .10), "cream", .07, .055, .015)
+        letter(ch, .94, L_, "cream", .07, .09, .10)
     for ch, q, a in zip("BARN", (-1.98, -.66, .70, 2.02), (3, 1, -1, -3)):
-        L_ = Fm @ T(q, -.62 - .03*q*q, .22) @ Rot("Z", a); text(ch, 2.12, L_, "goldE", .07, .08, .09); text(ch, 2.12, L_ @ T(0, .02, .15), "gold", .12, .085, .015)
+        L_ = Fm @ T(q, -.62 - .03*q*q, .22) @ Rot("Z", a); letter(ch, 2.0, L_, "gold", .10, .13, .16)
     for sx in (-1, 1):
         faceflower(Fm @ T(sx*2.92, -.42, .30), .40, "white", 5); faceflower(Fm @ T(sx*1.35, -2.0, .36), .20, "pink", 2)
         for i in range(9): k = R.uniform(.55, .85); put(LY, Fm @ T(sx*(2.95+R.uniform(-.12, .16)), -1.75+i*.24, .12+R.uniform(0, .1)) @ Rot("Z", -sx*R.uniform(25, 120)) @ Rot("X", R.uniform(6, 25)) @ S3(k, k, k))
@@ -166,8 +204,8 @@ PROPS = {  # name: (u, v on screen, builder)
     "TreeLeft": (.015, .862, tree_at(1.02, 1)), "TreeRight": (.985, .888, tree_at(1.0, 2)), "TreeTop": (.20, .985, tree_at(.85, 3)),
     "Rocks": (.10, .800, rocks), "BushLeft": (.065, .742, bush_of(.95, ("pink", "pink", "orange"), 7, 3)), "Crate": (.945, .812, crate), "Bucket": (.90, .752, bucket),
     "Pond": (.03, .075, pond), "RockFlat": (.33, .118, flat_rock), "Butterfly": (.335, .128, butterfly), "BushPink": (.42, .062, bush_of(.95, ("pink", "pink", "lemon"), 7, 5)),
-    "BushWhite": (.215, .165, bush_of(.80, ("white", "blue"), 5, 8)), "BushMixed": (.655, .085, bush_of(.85, ("white", "pink", "orange"), 6, 12)), "Barn": (1.02, .075, barn),
-    "BarnHalf": (1.02, .075, lambda x, y: barn(x, y, 45.0)), "BarnOpen": (1.02, .075, lambda x, y: barn(x, y, 105.0)), "Fence": (.535, .034, fence),
+    "BushWhite": (.215, .165, bush_of(.80, ("white", "blue"), 5, 8)), "BushMixed": (.655, .085, bush_of(.85, ("white", "pink", "orange"), 6, 12)), "Barn": (.90, .045, barn),
+    "BarnHalf": (.90, .045, lambda x, y: barn(x, y, 45.0)), "BarnOpen": (.90, .045, lambda x, y: barn(x, y, 105.0)), "Fence": (.535, .034, fence),
     "Sign": (.5, .855, sign), "Plank": (.5, .5, plank(4.9, 1.16)), "PlankSmall": (.5, .3, plank(2.7, .80)), "Tile": (.5, .5, button("planks")), "TileDone": (.5, .5, button("green", 2)),
     "ArrowLeft": (.5, .75, button("planks", -1)), "ArrowRight": (.5, .3, button("planks", 1)), "Title": (.5, .80, title)}
 os.makedirs(OUT, exist_ok=True)
