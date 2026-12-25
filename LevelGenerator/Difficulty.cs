@@ -97,7 +97,8 @@ public static class Difficulty
         {
             var types = engine.Pieces[i].Types;
             if (state.Positions[i] < 0 || types.Length == 0) continue;
-            if (engine.Reachable(state, i).Any(pos => engine.Exit(state, i, pos, types[state.Layers[i]]) != null)) count++;
+            var used = engine.Occupied(state, i);
+            if (engine.Reachable(state, i, used).Any(pos => engine.Exit(used, i, pos, types[state.Layers[i]]) != null)) count++;
         }
         return count;
     }

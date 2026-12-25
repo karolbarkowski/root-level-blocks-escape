@@ -308,6 +308,28 @@ public static class SelfTests
             var noFrozen=new Generator(new(FixedLayout:layout,Coverage:65,SingleCellRatio:.4m,MinOpening:2,Frozen:false,Directional:false)).Run(_=>{}).Levels[0];
             Check(noFrozen.Blocks.All(p=>p.FrozenFor==0&&p.Axis==Axis.Free),"frozen or directional block while off");
         });
+        Test("clusters count touching blocks of one type and the generator limits them",()=>
+        {
+            var layout=new Layout(6,6,[new(2,2)],
+                [new("r",Side.Top,0,3,A),new("b",Side.Right,0,3,B),new("y",Side.Bottom,3,3,C),new("g",Side.Left,3,3,D)]);
+            // Three A blocks in a row, a B below the first, a neutral block and a lone A further away.
+            Piece One(string id,int x,int y,params string[] types)=>new(id,[new(0,0)],new(x,y),types);
+            var row=new Level {Board=layout,Blocks=[One("a",0,0,A),One("b",1,0,A),One("c",2,0,A),One("d",0,1,B),One("e",1,1),One("f",5,5,A)]};
+            var measured=Clusters.Measure(row);
+            Check(measured==new ClusterResult(2,3,3,4),$"unexpected clusters {measured}");
+            // The outer layer decides the type: a B layer over the middle block splits the row.
+            var split=Clusters.Measure(row with {Blocks=row.Blocks.Select(p=>p.Id=="b"?p with {Types=[B,A]}:p).ToArray()});
+            Check(split.LargestGroup==1&&split.TouchingPairs==0&&split.Penalty==0,$"unexpected clusters {split}");
+            Reject(()=>new Generator(new(MaxCluster:-1)).Run(_=>{}));
+            Reject(()=>new Generator(new(ClusterPenalty:-1)).Run(_=>{}));
+            foreach(int limit in new[]{1,2})
+            {
+                var level=new Generator(new(FixedLayout:layout,Coverage:65,SingleCellRatio:.4m,MinOpening:2,MaxCluster:limit,Seed:limit)).Run(_=>{}).Levels[0];
+                var clusters=Clusters.Measure(level);
+                Check(clusters.LargestGroup<=limit,$"group of {clusters.LargestGroup} with max-cluster {limit}");
+                Check(level.Analysis["typeClusters"] is ClusterResult stored&&stored==clusters,"typeClusters missing from the analysis");
+            }
+        });
         Test("weighted search solves without claiming optimality and never lengthens a witness",()=>
         {
             var e=Make(4,4,[new("a",[new(0,0)],new(0,0),[A]),new("b",[new(0,0)],new(3,3),[A])],[new("r",Side.Top,0,4,A)]);

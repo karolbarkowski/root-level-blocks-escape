@@ -4,8 +4,9 @@
 // non-floor cells next to floor, gates replace walls that face the outside.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const TYPES = ['cow', 'pig', 'cat', 'sheep', 'chicken', 'horse', 'dog'];
+export const TYPES = ['cow', 'pig', 'cat', 'sheep', 'chicken', 'horse', 'dog'];
 const TYPE_COUNTS = [4, 5, 6, 7];
 const SHAPES = {
   rect: ['5x5', '5x7', '6x6', '7x8', '8x10'],
@@ -85,10 +86,11 @@ function floorMask(shape, w, h) {
   return floor;
 }
 
-function build(shape, w, h, typeCount, variant, extraGates = 0) {
+// mask replaces the stock floor of the named shape. With clearRay, a gate is only placed where a
+// block leaving through it meets nothing but outside space, which matters for concave outlines.
+export function build(shape, w, h, typeCount, variant, extraGates = 0, { mask = floorMask(shape, w, h), clearRay = false } = {}) {
   const W = w + 2, H = h + 2;
   const floor = new Set();
-  const mask = floorMask(shape, w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y][x]) floor.add(`${x + 1},${y + 1}`);
   const isFloor = (x, y) => floor.has(`${x},${y}`);
   const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -104,6 +106,7 @@ function build(shape, w, h, typeCount, variant, extraGates = 0) {
       if (inside(ox, oy) && (isFloor(ox, oy) || nextToFloor(ox, oy))) continue;
       // Interior wall cells (pillars) have floor on the far side or are enclosed; skip them.
       if (!reachesOutside(ox, oy)) continue;
+      if (clearRay && !rayClear(ox, oy, d)) continue;
       cells.push(side === 'top' || side === 'bottom' ? { line: y, pos: x } : { line: x, pos: y });
     }
     cells.sort((a, b) => a.line - b.line || a.pos - b.pos);
@@ -112,6 +115,10 @@ function build(shape, w, h, typeCount, variant, extraGates = 0) {
       if (last && last.side === side && last.line === c.line && last.end === c.pos - 1) last.end = c.pos;
       else runs.push({ side, line: c.line, start: c.pos, end: c.pos });
     }
+  }
+  function rayClear(x, y, d) {
+    for (; inside(x, y); x += d.dx, y += d.dy) if (isFloor(x, y) || nextToFloor(x, y)) return false;
+    return true;
   }
   function reachesOutside(x, y) {
     // Flood the non-floor, non-wall space from (x, y); true if it touches the canvas edge.
@@ -204,6 +211,10 @@ function build(shape, w, h, typeCount, variant, extraGates = 0) {
   return { width: W, height: H, boundaryMode: 'enclosed', walls, gates: out };
 }
 
+// make-unique-layouts.mjs imports build(); only write the stock layouts when run directly.
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+
+function main() {
 // --try <name> <variant> <extraGates> writes just that layout with those settings.
 const argv = process.argv.slice(2);
 const trial = argv.includes('--try') ? argv.splice(argv.indexOf('--try'), 4).slice(1) : null;
@@ -227,3 +238,4 @@ for (const [shape, sizes] of Object.entries(SHAPES)) for (const size of sizes) {
   }
 }
 console.log(`Wrote ${written} layouts to ${outDir}`);
+}

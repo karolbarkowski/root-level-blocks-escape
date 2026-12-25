@@ -5,12 +5,16 @@ namespace BlockPuzzle;
 public sealed record GenerateOptions(int Seed = 42, int Width = 6, int Height = 6,
     decimal Coverage = 80, decimal SingleCellRatio = .2m, int MaxCandidates = 1,
     int MinOpening = 3, Layout? FixedLayout = null, string Method = "anneal", decimal BlockSize = 2.8m,
-    bool Neutral = true, bool Layered = true, bool Frozen = true, bool Directional = true, int TypeSpread = 1)
+    bool Neutral = true, bool Layered = true, bool Frozen = true, bool Directional = true, int TypeSpread = 1,
+    int MaxCluster = 2, decimal ClusterPenalty = 4)
 {
     public bool AnySpecials => Neutral || Layered || Frozen || Directional;
 }
 public sealed record GenerationResult(List<Level> Levels, int Attempts, int Constructed, int Evaluated, double Seconds);
-internal sealed record Candidate(Level Level, double Score, DepthResult Opening, double Density);
+// Prefix holds the moves that lead from a mutated board back to the constructed one, newest first.
+// Level.Solution stays the constructed solution, so an annealing step never copies the whole witness.
+internal sealed record Candidate(Level Level, double Score, DepthResult Opening, double Density, Engine Engine, ClusterResult Clusters, Prefix? Prefix = null);
+internal sealed record Prefix(Move[] Moves, Prefix? Next);
 
 public sealed partial class Generator(GenerateOptions options)
 {
@@ -35,14 +39,14 @@ public sealed partial class Generator(GenerateOptions options)
         if (options.Width is <2 or >20 || options.Height is <2 or >20 || options.Coverage <= 0 || options.Coverage > 100 ||
             options.SingleCellRatio < 0 || options.SingleCellRatio > 1 || options.MaxCandidates < 1 ||
             options.MinOpening < 2 || options.MinOpening > 12 || options.Method is not ("anneal" or "random") ||
-            options.BlockSize < 1 || options.BlockSize > 4 || options.TypeSpread < 0)
-            throw new ArgumentException("Use coverage in (0,100], single-cell-ratio in [0,1], block-size in [1,4], maxCandidates >= 1, min-opening in [2,12] and type-spread >= 0.");
+            options.BlockSize < 1 || options.BlockSize > 4 || options.TypeSpread < 0 || options.MaxCluster < 0 || options.ClusterPenalty < 0)
+            throw new ArgumentException("Use coverage in (0,100], single-cell-ratio in [0,1], block-size in [1,4], maxCandidates >= 1, min-opening in [2,12], type-spread >= 0, max-cluster >= 0 and cluster-penalty >= 0.");
         if (options.FixedLayout != null) GetCatalog(options.FixedLayout);
         watch.Restart();
         var levels = new List<Level>();
         var exported = new HashSet<string>();
         Candidate? current = null;
-        int attempts=0, constructed=0, evaluated=0, chainSteps=0, stall=0, bestOpening=0;
+        int attempts=0, constructed=0, evaluated=0, chainSteps=0, stall=0, bestOpening=0, failedFinishes=0;
         double lastLog=0, chainBest=double.MinValue;
         log($"Starting generation: coverage >= {options.Coverage}%, 1x1 ratio {options.SingleCellRatio}, {options.MaxCandidates} verified candidates; no time limit.");
         reportProgress = () =>
@@ -61,19 +65,26 @@ public sealed partial class Generator(GenerateOptions options)
                 // Keep annealing one board until it stops improving; large boards need long chains
                 // to shuffle every block away from its exit.
                 bool fresh=options.Method!="anneal" || current==null || stall>=StallLimit;
-                if (fresh) { chainSteps=0; stall=0; chainBest=double.MinValue; }
-                var level=fresh ? Construct() : Mutate(current!.Level);
+                if (fresh) { chainSteps=0; stall=0; chainBest=double.MinValue; failedFinishes=0; }
+                Prefix? prefix=null;
+                var level=fresh ? Construct() : Mutate(current!,out prefix);
                 if (level==null) { stall++; continue; }
                 constructed++;
-                var candidate=Evaluate(level); evaluated++;
+                // A mutation only moves blocks, so its engine can share the current board's tables.
+                var candidate=Evaluate(level,engine:fresh?null:current!.Engine.With(level)) with { Prefix=prefix }; evaluated++;
                 // Reheat every 200 steps of a chain; an unbounded run has no time-based cooling schedule.
                 double temperature=Math.Max(.1,5*(1-(chainSteps++%200)/200.0));
                 if (fresh || current==null || candidate.Score>current.Score || random.NextDouble()<Math.Exp((candidate.Score-current.Score)/temperature)) current=candidate;
                 if (candidate.Score>chainBest) { chainBest=candidate.Score; stall=0; } else stall++;
                 bestOpening=Math.Max(bestOpening,candidate.Opening.LowerBound);
-                if (candidate.Opening.LowerBound<options.MinOpening || candidate.Opening.Status=="unreachable") continue;
+                if (candidate.Opening.LowerBound<options.MinOpening || candidate.Opening.Status=="unreachable" || TooClustered(candidate.Clusters)) continue;
                 var finished=FinalizeCandidate(candidate,attempts);
-                if (finished==null || !MeetsComposition(finished) || !exported.Add(Signature(finished))) continue;
+                if (finished==null || !MeetsComposition(finished) || !exported.Add(Signature(finished)))
+                {
+                    // Finishing costs seconds, and a chain whose boards keep failing it rarely recovers.
+                    if (++failedFinishes>=3) current=null;
+                    continue;
+                }
                 new Engine(finished).Replay(finished.Solution);
                 levels.Add(finished);
                 onCandidate?.Invoke(finished,levels.Count);
@@ -90,8 +101,16 @@ public sealed partial class Generator(GenerateOptions options)
 
     private Level? FinalizeCandidate(Candidate original, int attempts)
     {
+        if (original.Prefix!=null)
+        {
+            var moves=new List<Move>();
+            for (var p=original.Prefix;p!=null;p=p.Next) moves.AddRange(p.Moves);
+            moves.AddRange(original.Level.Solution);
+            original=original with { Level=original.Level with { Solution=moves.ToArray() },Prefix=null };
+        }
         var c=options.AnySpecials?Evaluate(Decorate(original.Level),DateTime.UtcNow.AddSeconds(2)):original;
-        if(c.Opening.LowerBound<options.MinOpening)return null;
+        // A new outer layer changes a block's type, so the cluster limit is checked again.
+        if(c.Opening.LowerBound<options.MinOpening || TooClustered(c.Clusters))return null;
         var engine = new Engine(c.Level);
         c.Level.Solution = Search.Shorten(engine,c.Level.Solution);
         var (improved,solved)=Search.Improve(engine,c.Level.Solution,100000,8);
@@ -119,6 +138,7 @@ public sealed partial class Generator(GenerateOptions options)
             ["singleCellRatioRequested"] = options.SingleCellRatio, ["blockSizeRequested"] = options.BlockSize,
             ["blockCount"] = c.Level.Blocks.Length,
             ["typeCounts"] = TypeCounts(c.Level), ["typeSpreadRequested"] = options.TypeSpread,
+            ["typeClusters"] = c.Clusters, ["maxClusterRequested"] = options.MaxCluster, ["clusterPenaltyRequested"] = options.ClusterPenalty,
             ["singleCellCount"] = c.Level.Blocks.Count(p=>p.Shape.Length==1),
             ["singleCellRatioActual"] = (double)c.Level.Blocks.Count(p=>p.Shape.Length==1)/c.Level.Blocks.Length,
             ["minimumOpeningRequired"] = options.MinOpening,
@@ -156,8 +176,10 @@ public sealed partial class Generator(GenerateOptions options)
                 // Restore large pieces first, while there is still room to bring them in through a gate.
                 var order=Enumerable.Range(0,pieces.Count).Where(i=>state.Layers[i]>0)
                     .OrderByDescending(i=>pieces[i].Shape.Length+random.NextDouble()*1.5).ToArray();
+                // Blocks still off the board all see the same occupied cells.
+                var used=engine.Occupied(state);
                 foreach (int i in order)
-                    if (TryRestore(engine,state,i,out var previous,out var forward))
+                    if (TryRestore(engine,state,i,used,out var previous,out var forward))
                     { state=previous!; undo.Add(forward!); restored=true; break; }
             }
             if (!restored && TryReverseShift(engine,state,out var shifted,out var move))
@@ -169,33 +191,71 @@ public sealed partial class Generator(GenerateOptions options)
         return level;
     }
 
-    private bool TryRestore(Engine engine,State state,int i,out State? previous,out Move? forward)
+    // Anchors from which a shape could leave through a gate of the type on an empty board. Only these
+    // can be the goal of a restore, and there are few of them, so restores skip the rest of the board.
+    private readonly Dictionary<(Cell[] Shape,string Type),int[]> exitAnchors=new();
+    private Layout? exitAnchorBoard;
+    private int[] ExitAnchors(Engine engine,int i,string type)
+    {
+        if (!ReferenceEquals(exitAnchorBoard,engine.Board)) { exitAnchors.Clear();exitAnchorBoard=engine.Board; }
+        var shape=engine.Pieces[i].Shape;
+        if (exitAnchors.TryGetValue((shape,type),out var anchors)) return anchors;
+        var probe=new Engine(new Level { Board=engine.Board,Blocks=[new("probe",shape,new(0,0),[type])] });
+        var empty=probe.Occupied(new State([-1],[0]));
+        anchors=Enumerable.Range(0,empty.Length).Where(p=>probe.Fits(0,p,empty) && probe.Exit(empty,0,p,type)!=null).ToArray();
+        return exitAnchors[(shape,type)]=anchors;
+    }
+    private bool TryRestore(Engine engine,State state,int i,bool[] occupied,out State? previous,out Move? forward)
     {
         previous=null;forward=null;
         int layer=state.Layers[i]-1;
         if (state.Events-1<engine.Pieces[i].FrozenFor) return false;
+        string type=engine.Pieces[i].Types[layer];
+        int[] goals;
+        bool[] used;
+        if (state.Positions[i]>=0) { goals=[state.Positions[i]];used=engine.Occupied(state,i); }
+        else
+        {
+            used=occupied;
+            // Gate approaches fill up first, so most calls end here without touching the random source.
+            goals=ExitAnchors(engine,i,type).Where(p=>engine.Fits(i,p,used) && engine.Exit(used,i,p,type)!=null).ToArray();
+            for (int n=goals.Length-1;n>0;n--) { int k=random.Next(n+1);(goals[n],goals[k])=(goals[k],goals[n]); }
+        }
+        if (goals.Length==0) return false;
         var restored=state.Copy();restored.Layers[i]=layer;
-        var used=engine.Occupied(state,i);
-        IEnumerable<int> goals=state.Positions[i]>=0 ? [state.Positions[i]] :
-            Enumerable.Range(0,engine.Board.Width*engine.Board.Height).OrderBy(_=>random.Next());
         foreach (int goal in goals)
         {
-            if (!engine.Fits(i,goal,used)) continue;
             restored.Positions[i]=goal;
-            if (engine.Exit(restored,i,goal,engine.Pieces[i].Types[layer])==null) continue;
-            var reachable=engine.Reachable(restored,i);
+            if (engine.Exit(used,i,goal,type)==null) continue;
+            var reachable=engine.Reachable(restored,i,used);
             if (reachable.Count==0) continue;
             // Bias insertion away from the boundary to keep gate approaches free
             // for later inverse insertions. Exploration still includes all poses.
-            var interiorPoses=reachable.Where(p=>engine.Exit(restored,i,p,engine.Pieces[i].Types[layer])==null).ToArray();
+            var interiorPoses=reachable.Where(p=>engine.Exit(used,i,p,type)==null).ToArray();
             if(interiorPoses.Length==0)continue;
-            int pos=interiorPoses.OrderByDescending(p=>Interior(engine,p)+random.NextDouble()*3).First();
+            // Also keep the block away from others of its type, so types don't pile up by their gate.
+            int pos=interiorPoses.OrderByDescending(p=>Interior(engine,p)+random.NextDouble()*3
+                -(options.ClusterPenalty>0?3*SameTypeNeighbours(engine,state,i,p,type):0)).First();
             restored.Positions[i]=pos;
             var action=new Move(engine.Pieces[i].Id,engine.Decode(goal));
             if (engine.Apply(restored,action).Key()!=state.Key()) continue;
             previous=restored;forward=action;return true;
         }
         return false;
+    }
+    private bool TooClustered(ClusterResult clusters)=>options.MaxCluster>0 && clusters.LargestGroup>options.MaxCluster;
+    // Blocks of the type already on the board that would touch block i anchored at pos.
+    private static int SameTypeNeighbours(Engine e,State state,int i,int pos,string type)
+    {
+        var at=e.Decode(pos);int count=0;
+        for (int j=0;j<e.Pieces.Length;j++)
+        {
+            var other=e.Pieces[j];
+            if (j==i || state.Positions[j]<0 || other.Types.Length==0 || other.Types[state.Layers[j]]!=type) continue;
+            var o=e.Decode(state.Positions[j]);
+            if (e.Pieces[i].Shape.Any(a=>other.Shape.Any(b=>Math.Abs(at.X+a.X-o.X-b.X)+Math.Abs(at.Y+a.Y-o.Y-b.Y)==1))) count++;
+        }
+        return count;
     }
     private static int Interior(Engine e,int pos)
     {
@@ -208,43 +268,62 @@ public sealed partial class Generator(GenerateOptions options)
         {
             if (state.Positions[i]<0) continue;
             var p=engine.Pieces[i];
-            if (p.Types.Length>0 && engine.Exit(state,i,state.Positions[i],p.Types[state.Layers[i]])!=null) continue;
-            var reachable=engine.Reachable(state,i).Where(pos=>pos!=state.Positions[i] &&
-                (p.Types.Length==0 || engine.Exit(state,i,pos,p.Types[state.Layers[i]])==null)).ToArray();
+            var used=engine.Occupied(state,i);
+            if (p.Types.Length>0 && engine.Exit(used,i,state.Positions[i],p.Types[state.Layers[i]])!=null) continue;
+            var reachable=engine.Reachable(state,i,used).Where(pos=>pos!=state.Positions[i] &&
+                (p.Types.Length==0 || engine.Exit(used,i,pos,p.Types[state.Layers[i]])==null)).ToArray();
             if (reachable.Length==0) continue;
-            previous=state.Copy();previous.Positions[i]=reachable[random.Next(reachable.Length)];
+            int target=reachable[random.Next(reachable.Length)];
+            if (options.ClusterPenalty>0 && p.Types.Length>0 && reachable.Length>1)
+            {
+                // Of two random destinations take the one touching fewer blocks of the same type.
+                int other=reachable[random.Next(reachable.Length)];
+                string type=p.Types[state.Layers[i]];
+                if (SameTypeNeighbours(engine,state,i,other,type)<SameTypeNeighbours(engine,state,i,target,type)) target=other;
+            }
+            previous=state.Copy();previous.Positions[i]=target;
             forward=new Move(p.Id,engine.Decode(state.Positions[i]));return true;
         }
         return false;
     }
-    private Level? Mutate(Level level)
+    private Level? Mutate(Candidate candidate,out Prefix? prefix)
     {
-        var engine=new Engine(level);var state=engine.Initial();var undo=new List<Move>();
+        prefix=null;
+        var level=candidate.Level;var engine=candidate.Engine;var state=engine.Initial();var undo=new List<Move>();
         for (int j=0;j<random.Next(1,5);j++)
             if (TryReverseShift(engine,state,out var previous,out var forward)) { state=previous!;undo.Add(forward!); }
         if (undo.Count==0) return null;
-        return level with { Blocks=level.Blocks.Select((p,i)=>p with { Position=engine.Decode(state.Positions[i]) }).ToArray(),
-            Solution=undo.AsEnumerable().Reverse().Concat(level.Solution).ToArray(),Analysis=[] };
+        undo.Reverse();
+        prefix=new(undo.ToArray(),candidate.Prefix);
+        return level with { Blocks=level.Blocks.Select((p,i)=>p with { Position=engine.Decode(state.Positions[i]) }).ToArray(),Analysis=[] };
     }
-    private Candidate Evaluate(Level level,DateTime? evaluationDeadline=null)
+    private Candidate Evaluate(Level level,DateTime? evaluationDeadline=null,Engine? engine=null)
     {
-        var engine=new Engine(level);var initial=engine.Initial();
-        var opening=Search.Opening(engine,initial,Math.Max(options.MinOpening,5),12000,
-            evaluationDeadline??DateTime.UtcNow.AddMilliseconds(800));
+        engine??=new Engine(level);var initial=engine.Initial();
         double density=(double)level.Blocks.Sum(p=>p.Shape.Length)/engine.Geometry.FloorCount;
         int mobile=0,direct=0,exitPoses=0;
         for(int i=0;i<level.Blocks.Length;i++)
         {
-            var reachable=engine.Reachable(initial,i);
+            var used=engine.Occupied(initial,i);
+            var reachable=engine.Reachable(initial,i,used);
             if(reachable.Count>1)mobile++;
             if(level.Blocks[i].Types.Length==0)continue;
-            int exits=reachable.Count(p=>engine.Exit(initial,i,p,level.Blocks[i].Types[0])!=null);
+            int exits=reachable.Count(p=>engine.Exit(used,i,p,level.Blocks[i].Types[0])!=null);
             if(exits>0)direct++;
             exitPoses+=exits;
         }
-        double score=opening.LowerBound*20-direct*7-exitPoses*.15+density*8-Math.Abs(mobile-3)*.25;
+        var clusters=Clusters.Measure(level);
+        // A block that can leave at once makes the forced opening exactly one move; no search needed.
+        // A board over the cluster limit can't be saved whatever its opening, so it isn't searched
+        // either: the chain has to break the cluster up first, and stalls quickly if it can't.
+        var opening=direct>0 ? new DepthResult(1,1,"exact",1) :
+            TooClustered(clusters) ? new DepthResult(null,2,"notSearched",1) :
+            Search.Opening(engine,initial,Math.Max(options.MinOpening,5),12000,evaluationDeadline??DateTime.UtcNow.AddMilliseconds(800));
+        double score=opening.LowerBound*20-direct*7-exitPoses*.15+density*8-Math.Abs(mobile-3)*.25-(double)options.ClusterPenalty*clusters.Penalty;
+        // Rank it below any board that can be saved.
+        if (TooClustered(clusters)) score-=100+20*(clusters.LargestGroup-options.MaxCluster);
         if (opening.Status=="unreachable") score=-1000;
-        return new(level,score,opening,density);
+        return new(level,score,opening,density,engine,clusters);
     }
 
     private Level Decorate(Level original)
@@ -284,7 +363,7 @@ public sealed partial class Generator(GenerateOptions options)
                     {
                         new Engine(candidate).Replay(moves);
                         var assessment=Evaluate(candidate,DateTime.UtcNow.AddMilliseconds(400));
-                        if(assessment.Opening.LowerBound<options.MinOpening)continue;
+                        if(assessment.Opening.LowerBound<options.MinOpening || TooClustered(assessment.Clusters))continue;
                         level=candidate;layered=true;break;
                     }
                     catch(ArgumentException) { }

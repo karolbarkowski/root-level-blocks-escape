@@ -50,7 +50,10 @@ public sealed class State(int[] positions, int[] layers)
 {
     public int[] Positions { get; } = positions;
     public int[] Layers { get; } = layers;
-    public int Events => Layers.Sum();
+    public int Events
+    {
+        get { int sum = 0; foreach (int layer in Layers) sum += layer; return sum; }
+    }
     public State Copy() => new((int[])Positions.Clone(), (int[])Layers.Clone());
     public string Key()
     {
@@ -70,7 +73,37 @@ public sealed class Engine
     public Layout Board => Level.Board;
     public Piece[] Pieces => Level.Blocks;
     private readonly bool[] walls;
+    // Search calls Fits, Reachable and Exit millions of times, so everything that depends only on
+    // the board and the shapes is worked out once: linear cell offsets, bounding boxes, the anchors
+    // where a shape lies wholly on floor, and which enclosed gate owns a cell.
+    private readonly int[][] offsets;
+    private readonly int[] widths, heights;
+    private readonly bool[]?[] placeable;
+    private readonly int[] gateOwner;
+    private static readonly Cell[] FreeMoves = [new(-1,0),new(1,0),new(0,-1),new(0,1)];
+    private static readonly Cell[] HorizontalMoves = [new(-1,0),new(1,0)];
+    private static readonly Cell[] VerticalMoves = [new(0,-1),new(0,1)];
     public Geometry Geometry { get; }
+    // An engine for the same board and blocks in other starting positions (another solution or
+    // analysis is fine too). Skips validation and shares the precomputed tables; anything else
+    // that differs gets a full new engine.
+    public Engine With(Level level)
+    {
+        if (!ReferenceEquals(level.Board, Board) || level.Blocks.Length != Pieces.Length ||
+            level.Format != Level.Format || level.Rules != Level.Rules) return new Engine(level);
+        for (int i = 0; i < Pieces.Length; i++)
+        {
+            Piece a = Pieces[i], b = level.Blocks[i];
+            if (a.Id != b.Id || !ReferenceEquals(a.Shape, b.Shape) || !ReferenceEquals(a.Types, b.Types) ||
+                a.Axis != b.Axis || a.FrozenFor != b.FrozenFor) return new Engine(level);
+        }
+        return new Engine(level, this);
+    }
+    private Engine(Level level, Engine source)
+    {
+        Level = level; walls = source.walls; Geometry = source.Geometry; offsets = source.offsets;
+        widths = source.widths; heights = source.heights; placeable = source.placeable; gateOwner = source.gateOwner;
+    }
     public Engine(Level level)
     {
         Level = level;
@@ -118,6 +151,32 @@ public sealed class Engine
                 if (!Board.Gates.Any(g => g.Type == type)) throw new ArgumentException($"Block {p.Id} has type '{type}' but no gate accepts it.");
             }
         }
+        offsets = Pieces.Select(p => p.Shape.Select(c => c.Y * Board.Width + c.X).ToArray()).ToArray();
+        widths = Pieces.Select(p => p.Shape.Max(c => c.X) + 1).ToArray();
+        heights = Pieces.Select(p => p.Shape.Max(c => c.Y) + 1).ToArray();
+        placeable = new bool[]?[Pieces.Length];
+        gateOwner = new int[walls.Length];
+        for (int i = 0; i < gateOwner.Length; i++) gateOwner[i] = -1;
+        for (int g = 0; g < Board.Gates.Length; g++)
+            if (Board.Gates[g].Line.HasValue)
+                foreach (var c in Geometry.GateCells(Board, Board.Gates[g])) gateOwner[Encode(c)] = g;
+    }
+    // Anchors where every cell of the shape is inside the canvas and on floor.
+    private bool[] Placeable(int i)
+    {
+        var table = placeable[i];
+        if (table != null) return table;
+        table = new bool[walls.Length];
+        var floor = Geometry.Floor;
+        for (int y = 0; y + heights[i] <= Board.Height; y++)
+            for (int x = 0; x + widths[i] <= Board.Width; x++)
+            {
+                int pos = y * Board.Width + x;
+                bool ok = true;
+                foreach (int offset in offsets[i]) if (!floor[pos + offset]) { ok = false; break; }
+                table[pos] = ok;
+            }
+        return placeable[i] = table;
     }
     public int Encode(Cell c) => c.Y * Board.Width + c.X;
     public Cell Decode(int p) => new(p % Board.Width, p / Board.Width);
@@ -134,67 +193,84 @@ public sealed class Engine
         }
         return s;
     }
-    public bool Solved(State s) => Pieces.Select((p, i) => p.Types.Length == 0 || s.Positions[i] < 0).All(x => x);
-    public int RemovedBlocks(State s) => s.Positions.Count(p => p < 0);
+    public bool Solved(State s)
+    {
+        for (int i = 0; i < Pieces.Length; i++) if (Pieces[i].Types.Length > 0 && s.Positions[i] >= 0) return false;
+        return true;
+    }
+    public int RemovedBlocks(State s)
+    {
+        int removed = 0;
+        foreach (int p in s.Positions) if (p < 0) removed++;
+        return removed;
+    }
     public bool[] Occupied(State s, int except = -1)
     {
         var used = (bool[])walls.Clone();
         for (int i = 0; i < Pieces.Length; i++) if (i != except && s.Positions[i] >= 0) Mark(used, i, s.Positions[i]);
         return used;
     }
-    private void Mark(bool[] used, int i, int pos)
+    private void Mark(bool[] used, int i, int pos, bool value = true)
     {
-        var a = Decode(pos);
-        foreach (var c in Pieces[i].Shape) used[(a.Y + c.Y)*Board.Width + a.X + c.X] = true;
+        foreach (int offset in offsets[i]) used[pos + offset] = value;
     }
     public bool Fits(int i, int pos, bool[] used)
     {
-        if (pos < 0 || pos >= walls.Length) return false;
-        var a = Decode(pos);
-        foreach (var c in Pieces[i].Shape)
-        {
-            var t = new Cell(a.X+c.X, a.Y+c.Y);
-            if (!Inside(t) || !Geometry.Floor[Encode(t)] || used[Encode(t)]) return false;
-        }
+        if (pos < 0 || pos >= walls.Length || !Placeable(i)[pos]) return false;
+        foreach (int offset in offsets[i]) if (used[pos + offset]) return false;
         return true;
     }
-    public List<int> Reachable(State s, int i, bool ignoreFreeze = false)
+    public List<int> Reachable(State s, int i, bool ignoreFreeze = false) =>
+        s.Positions[i] < 0 ? [] : Reachable(s, i, Occupied(s, i), ignoreFreeze);
+    // The same, for callers that already hold the cells used by the walls and the other blocks.
+    public List<int> Reachable(State s, int i, bool[] usedByOthers, bool ignoreFreeze = false)
     {
-        if (s.Positions[i] < 0 || (!ignoreFreeze && s.Events < Pieces[i].FrozenFor)) return [];
-        var used = Occupied(s, i);
+        if (s.Positions[i] < 0 || (!ignoreFreeze && Pieces[i].FrozenFor > 0 && s.Events < Pieces[i].FrozenFor)) return [];
+        return Flood(i, s.Positions[i], usedByOthers);
+    }
+    private List<int> Flood(int i, int start, bool[] used)
+    {
         var seen = new bool[walls.Length];
-        var result = new List<int> { s.Positions[i] };
-        seen[s.Positions[i]] = true;
+        var result = new List<int> { start };
+        seen[start] = true;
+        var moves = Directions(Pieces[i].Axis);
+        int width = Board.Width, height = Board.Height;
         for (int head = 0; head < result.Count; head++)
         {
-            var a = Decode(result[head]);
-            foreach (var delta in Directions(Pieces[i].Axis))
+            int ax = result[head] % width, ay = result[head] / width;
+            foreach (var delta in moves)
             {
-                var c = new Cell(a.X + delta.X, a.Y + delta.Y);
-                if (!Inside(c)) continue;
-                int pos = Encode(c);
+                int x = ax + delta.X, y = ay + delta.Y;
+                if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                int pos = y * width + x;
                 if (!seen[pos] && Fits(i, pos, used)) { seen[pos] = true; result.Add(pos); }
             }
         }
         return result;
     }
+    // The arrays are shared; do not modify them.
     public static Cell[] Directions(Axis axis) => axis switch
     {
-        Axis.Horizontal => [new(-1,0),new(1,0)], Axis.Vertical => [new(0,-1),new(0,1)],
-        _ => [new(-1,0),new(1,0),new(0,-1),new(0,1)]
+        Axis.Horizontal => HorizontalMoves, Axis.Vertical => VerticalMoves, _ => FreeMoves
     };
     // Whole silhouette must translate straight out without hitting walls or blocks.
     // The complete transverse span must be contained in one matching gate.
-    public Gate? Exit(State s, int i, int pos, string type)
+    public Gate? Exit(State s, int i, int pos, string type) => Exit(Occupied(s, i), i, pos, type);
+    // The same, for callers that already hold the cells used by the walls and the other blocks.
+    public Gate? Exit(bool[] usedByOthers, int i, int pos, string type)
     {
         var a = Decode(pos);
-        int width = Pieces[i].Shape.Max(c => c.X)+1, height = Pieces[i].Shape.Max(c => c.Y)+1;
-        var used = Occupied(s, i);
-        foreach (var g in Board.Gates.Where(g => g.Type == type))
+        int width = widths[i], height = heights[i];
+        var used = usedByOthers;
+        var axis = Pieces[i].Axis;
+        var gates = Board.Gates;
+        for (int index = 0; index < gates.Length; index++)
         {
+            var g = gates[index];
+            if (g.Type != type) continue;
             // Axis restrictions also apply to the outward motion.
-            if (Pieces[i].Axis == Axis.Horizontal && g.Side is Side.Top or Side.Bottom) continue;
-            if (Pieces[i].Axis == Axis.Vertical && g.Side is Side.Left or Side.Right) continue;
+            if (axis == Axis.Horizontal && g.Side is Side.Top or Side.Bottom) continue;
+            if (axis == Axis.Vertical && g.Side is Side.Left or Side.Right) continue;
             bool aligned = g.Side switch
             {
                 Side.Top => a.Y == (g.Line + 1 ?? 0) && a.X >= g.Start && a.X + width <= g.Start+g.Length,
@@ -209,8 +285,9 @@ public sealed class Engine
                 foreach (var c in Pieces[i].Shape)
                 {
                     var t = new Cell(a.X+c.X+d.X*step,a.Y+c.Y+d.Y*step);
-                    if (Inside(t) && (used[Encode(t)] ||
-                        (g.Line.HasValue && Board.Gates.Any(other => other != g && Geometry.GateCells(Board, other).Contains(t))))) { clear = false; break; }
+                    if (!Inside(t)) continue;
+                    int cell = Encode(t);
+                    if (used[cell] || (g.Line.HasValue && gateOwner[cell] >= 0 && gateOwner[cell] != index)) { clear = false; break; }
                 }
             if (clear) return g;
         }
@@ -229,13 +306,26 @@ public sealed class Engine
     }
     public IEnumerable<(Move Move, State State)> Successors(State s)
     {
+        int events = s.Events;
+        // One occupancy grid for the whole state; each block is lifted out while its own drops are listed.
+        var used = Occupied(s);
         for (int i = 0; i < Pieces.Length; i++)
-            foreach (int pos in Reachable(s,i))
+        {
+            int start = s.Positions[i];
+            if (start < 0 || events < Pieces[i].FrozenFor) continue;
+            var types = Pieces[i].Types;
+            string? type = types.Length > 0 ? types[s.Layers[i]] : null;
+            Mark(used, i, start, false);
+            foreach (int pos in Flood(i, start, used))
             {
-                var next = Drop(s,i,pos);
-                if (pos == s.Positions[i] && next.Layers[i] == s.Layers[i]) continue;
+                bool exits = type != null && Exit(used, i, pos, type) != null;
+                if (pos == start && !exits) continue;
+                var next = s.Copy(); next.Positions[i] = pos;
+                if (exits && ++next.Layers[i] == types.Length) next.Positions[i] = -1;
                 yield return (new Move(Pieces[i].Id,Decode(pos)),next);
             }
+            Mark(used, i, start);
+        }
     }
     public State Apply(State s, Move move)
     {

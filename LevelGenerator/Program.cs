@@ -10,6 +10,7 @@ try
         dotnet run -c Release -- generate --coverage 80 --single-cell-ratio 0.2 --block-size 2.8 --maxCandidates 1 --seed 42 --out output
           --width 6 --height 6 --min-opening 3
           --neutral true --layered true --frozen true --directional true --type-spread 1
+          --max-cluster 2 --cluster-penalty 4
           --layout layout.json --method anneal|random
           Runs until maxCandidates verified levels are saved. Ctrl+C stops and keeps saved levels.
 
@@ -33,7 +34,7 @@ try
     string[] allowed=args[0] switch
     {
         "generate"=>["seed","width","height","coverage","single-cell-ratio","block-size","maxCandidates","min-opening",
-            "neutral","layered","frozen","directional","type-spread","layout","out","method"],
+            "neutral","layered","frozen","directional","type-spread","max-cluster","cluster-penalty","layout","out","method"],
         _=>throw new ArgumentException("Unknown command. verify, solve, analyze and render moved to LevelGenerator.Tools.")
     };
     if (opts.Keys.Except(allowed).Any()) throw new ArgumentException("Unknown option: "+string.Join(", ",opts.Keys.Except(allowed)));
@@ -46,6 +47,7 @@ try
                 Coverage:Decimal("coverage",80),SingleCellRatio:Decimal("single-cell-ratio",.2m),BlockSize:Decimal("block-size",2.8m),MaxCandidates:Number("maxCandidates",1),
                 MinOpening:Number("min-opening",3),Neutral:bool.Parse(Text("neutral","true")),Layered:bool.Parse(Text("layered","true")),
                 Frozen:bool.Parse(Text("frozen","true")),Directional:bool.Parse(Text("directional","true")),TypeSpread:Number("type-spread",1),
+                MaxCluster:Number("max-cluster",2),ClusterPenalty:Decimal("cluster-penalty",4),
                 FixedLayout:opts.TryGetValue("layout",out var layout)?Files.Read<Layout>(layout):null,Method:Text("method","anneal"));
             string folder=Path.GetFullPath(Text("out","output"));
             Directory.CreateDirectory(folder);

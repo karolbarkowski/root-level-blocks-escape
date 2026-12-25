@@ -1,0 +1,169 @@
+{
+  "width": 10,
+  "height": 11,
+  "boundaryMode": "enclosed",
+  "walls": [
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 2,
+      "y": 0
+    },
+    {
+      "x": 4,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 1
+    },
+    {
+      "x": 5,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 3
+    },
+    {
+      "x": 5,
+      "y": 3
+    },
+    {
+      "x": 6,
+      "y": 3
+    },
+    {
+      "x": 8,
+      "y": 3
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 9,
+      "y": 4
+    },
+    {
+      "x": 0,
+      "y": 6
+    },
+    {
+      "x": 9,
+      "y": 6
+    },
+    {
+      "x": 1,
+      "y": 7
+    },
+    {
+      "x": 3,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 9,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 8
+    },
+    {
+      "x": 4,
+      "y": 9
+    },
+    {
+      "x": 9,
+      "y": 9
+    },
+    {
+      "x": 5,
+      "y": 10
+    },
+    {
+      "x": 6,
+      "y": 10
+    },
+    {
+      "x": 8,
+      "y": 10
+    }
+  ],
+  "gates": [
+    {
+      "id": "horse-1",
+      "side": "left",
+      "start": 2,
+      "length": 1,
+      "type": "horse",
+      "line": 0
+    },
+    {
+      "id": "dog-1",
+      "side": "top",
+      "start": 3,
+      "length": 1,
+      "type": "dog",
+      "line": 0
+    },
+    {
+      "id": "cow-1",
+      "side": "top",
+      "start": 7,
+      "length": 1,
+      "type": "cow",
+      "line": 3
+    },
+    {
+      "id": "pig-1",
+      "side": "right",
+      "start": 5,
+      "length": 1,
+      "type": "pig",
+      "line": 9
+    },
+    {
+      "id": "horse-2",
+      "side": "right",
+      "start": 8,
+      "length": 1,
+      "type": "horse",
+      "line": 9
+    },
+    {
+      "id": "dog-2",
+      "side": "bottom",
+      "start": 7,
+      "length": 1,
+      "type": "dog",
+      "line": 10
+    },
+    {
+      "id": "cow-2",
+      "side": "bottom",
+      "start": 2,
+      "length": 1,
+      "type": "cow",
+      "line": 7
+    },
+    {
+      "id": "pig-2",
+      "side": "left",
+      "start": 5,
+      "length": 1,
+      "type": "pig",
+      "line": 0
+    }
+  ]
+}

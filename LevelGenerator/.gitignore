@@ -3,3 +3,4 @@ obj/
 .build-env/
 levels
 *.zip
+levels-*/

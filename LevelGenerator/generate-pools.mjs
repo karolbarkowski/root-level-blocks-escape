@@ -1,7 +1,8 @@
 // Generates every level pool listed in curriculum.json, one after another, into levels/<pool>/:
-//   node generate-pools.mjs [--curriculum curriculum.json] [--levels levels] [--pool name] [--jobs 8] [--seconds 180]
+//   node generate-pools.mjs [--curriculum curriculum.json] [--levels levels] [--layouts layouts] [--pool name] [--jobs 8] [--seconds 180]
 // Each pool is a generate-all.mjs run with the pool's layout filter, level count, retry limit and
-// generator options. --pool runs just that pool. Reruns only top up what is missing.
+// generator options. --pool runs just that pool. --layouts picks the layout folder, e.g. layouts-unique.
+// Reruns only top up what is missing.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -20,7 +21,8 @@ for (const name of names) {
   const options = Object.entries(pool.options ?? {}).flatMap(([key, value]) => [`--${key}`, String(value)]);
   const run = [path.join(here, 'generate-all.mjs'), '--out', path.join(levelsDir, name), '--only', pool.only ?? '',
     '--count', String(pool.count), '--maxAttempts', String(pool.maxAttempts ?? 0),
-    '--jobs', args.jobs ?? '8', '--seconds', args.seconds ?? '180', ...options];
+    '--jobs', args.jobs ?? '8', '--seconds', args.seconds ?? '180',
+    ...(args.layouts ? ['--layouts', path.resolve(args.layouts)] : []), ...options];
   console.log(`== pool ${name}: ${options.join(' ') || 'default options'}`);
   const code = await new Promise(resolve => spawn('node', run, { stdio: 'inherit' }).on('close', resolve));
   if (code) { console.error(`Pool ${name} failed with exit code ${code}`); process.exit(code); }

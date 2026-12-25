@@ -60,6 +60,8 @@ Each verified level is saved immediately as JSON, an SVG preview and an HTML sol
 | `--frozen` | Freeze blocks until enough removals have happened: true/false | true |
 | `--directional` | Restrict blocks to horizontal or vertical movement: true/false | true |
 | `--type-spread` | Most blocks of one type minus fewest of another; 0 or more | 1 |
+| `--max-cluster` | Largest allowed group of touching blocks of one type; 0 turns the limit off | 2 |
+| `--cluster-penalty` | How strongly the search avoids touching blocks of one type; 0 turns it off | 4 |
 | `--method` | `anneal` or `random` | anneal |
 | `--seed` | Random seed | 42 |
 | `--out` | Output folder | output |
@@ -67,6 +69,7 @@ Each verified level is saved immediately as JSON, an SVG preview and an HTML sol
 - Coverage rounds up to whole cells and counts only playable floor (not walls, gates or outside space). 80% of 38 cells means at least 31.
 - With N blocks, round(N × ratio) are 1×1, halves rounded up. The block count is steered towards covered area ÷ `--block-size`. Shapes are picked from 1–4-cell pieces in every rotation and mirror image, except the 1×4 bar. Targets above 3 force nearly every block to 4 cells, which barely move in narrow layouts.
 - Every gate type appears on at least one block's outer layer, and the counts are kept even: types are assigned first and each block's shape is then picked from those that fit its gate. `--type-spread` is the largest allowed gap between the most and least common outer-layer type (neutral blocks don't count). Raise it if a layout with narrow gates generates slowly.
+- Blocks of one type are kept apart, because a bunch of them by their gate clears in a row once the first one leaves. Two blocks touch when they share a cell edge, and a group is a set of blocks with the same outer type joined by touching; neutral blocks don't count. `--max-cluster` rejects any level with a larger group (1 means no two blocks of a type may touch). `--cluster-penalty` is subtracted from the search score once per touching pair, and more for larger groups (a group of n costs (n − 1)² times the penalty), so levels also end up with few pairs. Each level's `analysis.typeClusters` records `touchingPairs`, `largestGroup` and `blocksTouchingOwnType`.
 - Specials stay occasional, as in the genre: one neutral blocker, one layered block, and at most 1 + blocks ÷ 8 frozen and 1 + blocks ÷ 8 directional blocks. Each kind has its own switch. They never break coverage, the 1×1 count, type representation or the type spread.
 - Every exported solution is checked by replay. The solver first tries to prove a shortest solution. If its budget runs out, a faster weighted search finds a short one instead, and `analysis.solutionOptimal` is false.
 - If a run seems stuck, check the progress line, e.g. `best opening 2 (need 3)`. It means the layout can't reach `--min-opening`; lower it.
@@ -101,6 +104,18 @@ Every layout generates levels with the default options. `generate-all.mjs` fills
 | `mixed` | 135–682 | 289 |
 
 Most layouts produce a level within seconds. Pillars and mixed boards with 6–7 types on 7×9–8×9 can take 10+ minutes per level: narrow lanes and alcoves leave few ways to keep blocks away from their exits.
+
+### Unique layouts
+
+`LevelGenerator/layouts-unique/` holds a second set of 120 enclosed layouts, written by `make-unique-layouts.mjs` (`node make-unique-layouts.mjs` from `LevelGenerator/` rewrites them; `--preview layouts-unique/preview.html` redraws the overview page kept there). The stock set repeats each outline with four type counts, so its 120 files have 44 different outlines. In this set every file has its own outline: none is another one turned or mirrored, and none repeats a stock outline.
+
+Walls only draw the outline here. The floor has no holes, no wall cell has floor on two opposite sides (so no pillars and no one-cell wall spurs), and every floor cell lies in a 2×2 patch of floor (so no one-cell corridors or alcoves).
+
+File names follow the same pattern, `<width>x<height>_<shape>_<N>types.json`. There are 31 shapes, at most five outlines of each, spread evenly over 14 floor sizes from 5×6 to 8×10: `rect`, single cut corners (`chip`, `wedge`, `lshape`, `boot`, `stairs`), opposite corners (`slant`, `kite`, `sshape`, `zigzag`, `offset`), all corners (`plus`, `cap`, `pinwheel`, `octagon`, `diamond`, `hexagon`), narrowed ends (`tshape`, `bottle`, `shoulders`, `dagger`, `taper`, `house`, `shield`), waists (`hourglass`, `ibeam`) and side notches (`ushape`, `hshape`, `cshape`, `bite`, `snake`). Type counts rotate, so about 30 layouts use each of 4, 5, 6 and 7 types.
+
+Gates are placed as in the stock set, with one more rule: a gate only goes where a block leaving through it meets nothing but outside space, so no gate faces into a notch.
+
+To generate from this set, pass the folder: `node generate-all.mjs --layouts layouts-unique --out levels-unique`, or `node generate-pools.mjs --layouts layouts-unique --levels levels-unique` for the curriculum's pools.
 
 ### Building the game's level set
 

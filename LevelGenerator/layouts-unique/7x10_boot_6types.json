@@ -1,0 +1,149 @@
+{
+  "width": 9,
+  "height": 12,
+  "boundaryMode": "enclosed",
+  "walls": [
+    {
+      "x": 1,
+      "y": 0
+    },
+    {
+      "x": 3,
+      "y": 0
+    },
+    {
+      "x": 0,
+      "y": 1
+    },
+    {
+      "x": 4,
+      "y": 1
+    },
+    {
+      "x": 4,
+      "y": 2
+    },
+    {
+      "x": 0,
+      "y": 4
+    },
+    {
+      "x": 4,
+      "y": 5
+    },
+    {
+      "x": 4,
+      "y": 6
+    },
+    {
+      "x": 0,
+      "y": 7
+    },
+    {
+      "x": 4,
+      "y": 7
+    },
+    {
+      "x": 5,
+      "y": 7
+    },
+    {
+      "x": 7,
+      "y": 7
+    },
+    {
+      "x": 8,
+      "y": 8
+    },
+    {
+      "x": 8,
+      "y": 9
+    },
+    {
+      "x": 0,
+      "y": 10
+    },
+    {
+      "x": 8,
+      "y": 10
+    },
+    {
+      "x": 1,
+      "y": 11
+    },
+    {
+      "x": 4,
+      "y": 11
+    },
+    {
+      "x": 7,
+      "y": 11
+    }
+  ],
+  "gates": [
+    {
+      "id": "chicken-1",
+      "side": "left",
+      "start": 2,
+      "length": 2,
+      "type": "chicken",
+      "line": 0
+    },
+    {
+      "id": "horse-1",
+      "side": "top",
+      "start": 2,
+      "length": 1,
+      "type": "horse",
+      "line": 0
+    },
+    {
+      "id": "dog-1",
+      "side": "right",
+      "start": 3,
+      "length": 2,
+      "type": "dog",
+      "line": 4
+    },
+    {
+      "id": "cow-1",
+      "side": "top",
+      "start": 6,
+      "length": 1,
+      "type": "cow",
+      "line": 7
+    },
+    {
+      "id": "pig-1",
+      "side": "bottom",
+      "start": 5,
+      "length": 2,
+      "type": "pig",
+      "line": 11
+    },
+    {
+      "id": "cat-1",
+      "side": "bottom",
+      "start": 2,
+      "length": 2,
+      "type": "cat",
+      "line": 11
+    },
+    {
+      "id": "chicken-2",
+      "side": "left",
+      "start": 8,
+      "length": 2,
+      "type": "chicken",
+      "line": 0
+    },
+    {
+      "id": "horse-2",
+      "side": "left",
+      "start": 5,
+      "length": 2,
+      "type": "horse",
+      "line": 0
+    }
+  ]
+}
