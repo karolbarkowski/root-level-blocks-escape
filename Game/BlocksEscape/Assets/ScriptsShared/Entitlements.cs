@@ -13,6 +13,10 @@ namespace BlocksEscape
     // The unlock is cached in PlayerPrefs and only ever set, never cleared by the store: a player who once had it keeps
     // playing offline or when Play is unreachable. Changed is raised whenever IsUnlocked, IsPending, Price or
     // the purchase state changes.
+    //
+    // Local builds (the editor and Development Builds) are unlocked without a purchase, so every level can be played
+    // while testing. Release builds never are. To test the purchase itself locally, turn the lock back on with
+    // Blocks Escape > Testing > Lock Paid Levels in the editor, or SetLocalLock(true) in a Development Build.
     public static class Entitlements
     {
         public const string ProductId = "unlock_all_levels";
@@ -22,7 +26,27 @@ namespace BlocksEscape
 
         public static event Action Changed;
 
-        public static bool IsUnlocked => PlayerPrefs.GetInt(UnlockedKey, 0) != 0;
+        public static bool IsUnlocked => LocalUnlock || PlayerPrefs.GetInt(UnlockedKey, 0) != 0;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        const string LocalLockKey = "entitlements.localLock";
+
+        // True when this local build asks for the paid levels to stay locked until bought, as in a release build.
+        public static bool LocalLock => PlayerPrefs.GetInt(LocalLockKey, 0) != 0;
+
+        public static void SetLocalLock(bool locked)
+        {
+            if (locked == LocalLock) return;
+            if (locked) PlayerPrefs.SetInt(LocalLockKey, 1);
+            else PlayerPrefs.DeleteKey(LocalLockKey);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        static bool LocalUnlock => !LocalLock;
+#else
+        const bool LocalUnlock = false;
+#endif
 
         // A purchase Play has accepted but not yet been paid for (e.g. cash at a shop); it unlocks once paid.
         public static bool IsPending { get; private set; }
