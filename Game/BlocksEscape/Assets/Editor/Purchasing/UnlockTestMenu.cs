@@ -9,7 +9,7 @@ namespace BlocksEscape.EditorTools
     // game again.
     static class UnlockTestMenu
     {
-        const int FreeLevels = 10; // Levels Per Section of the scene's LevelPicker
+        const int FreeLevels = 10; // Free Levels of the scene's LevelMap
         const string LockMenu = "Blocks Escape/Testing/Lock Paid Levels";
 
         [MenuItem(LockMenu)]
@@ -33,11 +33,11 @@ namespace BlocksEscape.EditorTools
         {
             Entitlements.ResetCache();
             Debug.Log(Entitlements.LocalLock
-                ? "Unlock forgotten; sections 2-6 are locked until it is bought again."
+                ? "Unlock forgotten; the paid levels are locked until it is bought again."
                 : "Unlock forgotten, but the editor still unlocks every level; turn on Testing > Lock Paid Levels to lock them.");
         }
 
-        // Marks every Meadow level solved, so Continue and the next level lead to the unlock screen.
+        // Marks every free level solved, so Continue and the next level lead to the unlock screen.
         [MenuItem("Blocks Escape/Testing/Solve Free Levels")]
         static void SolveFreeLevels()
         {

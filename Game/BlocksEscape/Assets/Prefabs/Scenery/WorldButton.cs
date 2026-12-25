@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace BlocksEscape
 {
     // A 3D prop that works as a button: pressing it with mouse or touch squashes it, and releasing over it raises Clicked.
-    // A press that moves further than Drag Tolerance is a drag or a swipe (the level picker's pages), not a click.
+    // A press that moves further than Drag Tolerance is a drag or a swipe (the level map's fields), not a click.
     // Hit-tests its own colliders with a ray from the camera, so it needs a collider on itself or a child.
     // Every click is also announced on AnyClicked, after the button's own listeners (SoundPlayer's click sound).
     [DisallowMultipleComponent]
@@ -22,6 +22,9 @@ namespace BlocksEscape
 
         public UnityEvent Clicked => clicked;
         public static event Action<WorldButton> AnyClicked;
+
+        // For what is tapped like a button without being one (the level map's fields).
+        public static void AnnounceClick() => AnyClicked?.Invoke(null);
 
         static int _syncedFrame = -1; // frame the colliders were last synced to their props, shared by all buttons
 

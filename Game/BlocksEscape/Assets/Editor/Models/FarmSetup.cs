@@ -186,10 +186,10 @@ namespace BlocksEscape.EditorTools
             }
 
             Restyle("MenuPlank", "Plank", -10, true, new Vector3(0f, 0.47f, -0.06f), 0.52f, 3.9f);
-            Restyle("LevelTile", "Tile", -10, true, new Vector3(0f, 0.45f, -0.07f), 0.46f, 0.84f);
             Restyle("BackButton", "ArrowLeft", -10, true);
             Restyle("TitleSign", "Title", -12, false);
             Restyle("Sign", "Sign", -14, false, new Vector3(0f, 1.15f, 0.08f), 0.80f, 3.7f);
+            MapArtSetup.Build((path, size) => Import(path, size, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Clamp));
         }
 
         // Puts a picture in place of a menu prop's old model; the root keeps its components and what scenes changed on it.
@@ -208,7 +208,6 @@ namespace BlocksEscape.EditorTools
             if (label != null && width == 0f) Object.DestroyImmediate(label, true);
             else if (label != null) Set(label, ("center", textAt), ("rotation", new Vector3(Pitch, 0f, 0f)), ("letterHeight", letter), ("maxWidth", width));
             if (root.TryGetComponent<LevelSign>(out var sign)) Set(sign, ("numberCenter", textAt), ("rotation", new Vector3(Pitch, 0f, 0f)), ("digitHeight", letter), ("maxWidth", width));
-            if (root.TryGetComponent<LevelTile>(out var tile)) Set(tile, ("plainMaterial", Load("Tile")), ("solvedMaterial", Load("TileDone")));
             PrefabUtility.SaveAsPrefabAsset(root, path);
             PrefabUtility.UnloadPrefabContents(root);
         }
@@ -332,13 +331,13 @@ namespace BlocksEscape.EditorTools
                 var shown = anchor.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(f => f.name == PictureName && f.sharedMesh != null);
                 if (shown == null) continue;
                 string picture = shown.sharedMesh.name;
-                if (picture is not ("Plank" or "Tile" or "ArrowLeft" or "Title" or "Sign")) continue;
+                if (picture is not ("Plank" or "ArrowLeft" or "Title" or "Sign")) continue;
                 float size = Info(picture).size;
                 if (picture is "Title" or "Sign") Set(anchor, ("viewportPoint", new Vector2(Info(picture).u, Info(picture).v)));
                 if (anchor.name == "Back Button") Set(anchor, ("viewportPoint", new Vector2(0.5f, 0.768f)));
-                if (anchor.name == "Level Range") size *= 0.6f;
+                if (anchor.name == "My Level") size *= 1.1f;
                 if (anchor.transform.parent.name == "Main Page") size *= 1.2f;
-                if (anchor.name == "Next Page")
+                if (anchor.name == "Next Field")
                 {
                     shown.sharedMesh = LoadMesh("ArrowRight");
                     shown.GetComponent<MeshRenderer>().sharedMaterial = Load("ArrowRight");

@@ -56,6 +56,9 @@ namespace BlocksEscape
             set { _pop = value; ApplyScale(); }
         }
 
+        // Scenery rather than UI: it makes way for the board.
+        public bool AvoidsBoard => avoidBoard;
+
         public Vector2 ViewportPoint
         {
             get => viewportPoint;

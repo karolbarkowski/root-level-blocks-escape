@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BlocksEscape
 {
     // The wooden level sign: shows the level number in the game font (WorldText), centred on the sign's panel. With no number set, it shows the leading number of the board's level file name
-    // (0173-cross_8x8-001 -> 173) until a level list provides real numbers. A caption (the level picker's "PICK LEVEL"
-    // or section name) shows instead of the number while set.
+    // (0173-cross_8x8-001 -> 173) until a level list provides real numbers. A caption (the level map's "PICK LEVEL",
+    // region name or levels) shows instead of the number while set.
     [ExecuteAlways]
     [DisallowMultipleComponent]
     public sealed class LevelSign : MonoBehaviour

@@ -1,0 +1,352 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 122dd754d47525542bbb09e7b309e2d0, type: 3}
+  m_Name: MapArt
+  m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.MapArt
+  material: {fileID: 2100000, guid: 79f71b126874cbf4fae2bf5f718b451e, type: 2}
+  pictures:
+  - name: animal_cat
+    uv:
+      serializedVersion: 2
+      x: 0.66503906
+      y: 0.62109375
+      width: 0.07714844
+      height: 0.09765625
+    size: {x: 158, y: 200}
+  - name: animal_chicken
+    uv:
+      serializedVersion: 2
+      x: 0.5839844
+      y: 0.72509766
+      width: 0.07714844
+      height: 0.100097656
+    size: {x: 158, y: 205}
+  - name: animal_cow
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.8833008
+      width: 0.08886719
+      height: 0.1015625
+    size: {x: 182, y: 208}
+  - name: animal_dog
+    uv:
+      serializedVersion: 2
+      x: 0.8256836
+      y: 0.62109375
+      width: 0.07714844
+      height: 0.09326172
+    size: {x: 158, y: 191}
+  - name: animal_haybale
+    uv:
+      serializedVersion: 2
+      x: 0.66503906
+      y: 0.80566406
+      width: 0.07714844
+      height: 0.087890625
+    size: {x: 158, y: 180}
+  - name: animal_horse
+    uv:
+      serializedVersion: 2
+      x: 0.5839844
+      y: 0.62109375
+      width: 0.07714844
+      height: 0.100097656
+    size: {x: 158, y: 205}
+  - name: animal_pig
+    uv:
+      serializedVersion: 2
+      x: 0.5839844
+      y: 0.82910156
+      width: 0.07714844
+      height: 0.099121094
+    size: {x: 158, y: 203}
+  - name: animal_sheep
+    uv:
+      serializedVersion: 2
+      x: 0.74609375
+      y: 0.62109375
+      width: 0.075683594
+      height: 0.095214844
+    size: {x: 155, y: 195}
+  - name: field_cabbage1
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.62109375
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_cabbage2
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.7763672
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_cabbage3
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_carrot1
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.15527344
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_carrot2
+    uv:
+      serializedVersion: 2
+      x: 0.6503906
+      y: 0.15527344
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_carrot3
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.31054688
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_corn1
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.4658203
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_corn2
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.62109375
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_corn3
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.7763672
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_pumpkin1
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.31054688
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_pumpkin2
+    uv:
+      serializedVersion: 2
+      x: 0.6503906
+      y: 0.31054688
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_pumpkin3
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.4658203
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_soil0
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_sunflower1
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.15527344
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_sunflower2
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.15527344
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_sunflower3
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.4658203
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_wheat1
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.31054688
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_wheat2
+    uv:
+      serializedVersion: 2
+      x: 0.6503906
+      y: 0
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: field_wheat3
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0
+      width: 0.21289062
+      height: 0.15136719
+    size: {x: 436, y: 310}
+  - name: Barn
+    uv:
+      serializedVersion: 2
+      x: 0.6503906
+      y: 0.4658203
+      width: 0.14013672
+      height: 0.14648438
+    size: {x: 287, y: 300}
+  - name: Pond
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.62109375
+      width: 0.14648438
+      height: 0.13330078
+    size: {x: 300, y: 273}
+  - name: TreeLeft
+    uv:
+      serializedVersion: 2
+      x: 0.7944336
+      y: 0.4658203
+      width: 0.13916016
+      height: 0.14648438
+    size: {x: 285, y: 300}
+  - name: TreeRight
+    uv:
+      serializedVersion: 2
+      x: 0.8671875
+      y: 0
+      width: 0.12792969
+      height: 0.14648438
+    size: {x: 262, y: 300}
+  - name: Rocks
+    uv:
+      serializedVersion: 2
+      x: 0
+      y: 0.9316406
+      width: 0.095703125
+      height: 0.0625
+    size: {x: 196, y: 128}
+  - name: BushWhite
+    uv:
+      serializedVersion: 2
+      x: 0.8671875
+      y: 0.31054688
+      width: 0.11816406
+      height: 0.09667969
+    size: {x: 242, y: 198}
+  - name: BushPink
+    uv:
+      serializedVersion: 2
+      x: 0.43359375
+      y: 0.7583008
+      width: 0.13867188
+      height: 0.12109375
+    size: {x: 284, y: 248}
+  - name: Crate
+    uv:
+      serializedVersion: 2
+      x: 0.8671875
+      y: 0.15527344
+      width: 0.11230469
+      height: 0.123535156
+    size: {x: 230, y: 253}
+  - name: Tile
+    uv:
+      serializedVersion: 2
+      x: 0.66503906
+      y: 0.72265625
+      width: 0.08935547
+      height: 0.07910156
+    size: {x: 183, y: 162}
+  - name: TileDone
+    uv:
+      serializedVersion: 2
+      x: 0.9067383
+      y: 0.62109375
+      width: 0.08935547
+      height: 0.07910156
+    size: {x: 183, y: 162}
+  - name: panel
+    uv:
+      serializedVersion: 2
+      x: 0.15039062
+      y: 0.9316406
+      width: 0.046875
+      height: 0.046875
+    size: {x: 96, y: 96}
+  - name: solid
+    uv:
+      serializedVersion: 2
+      x: 0.21679688
+      y: 0.9316406
+      width: 0.046875
+      height: 0.046875
+    size: {x: 96, y: 96}
+  - name: ring
+    uv:
+      serializedVersion: 2
+      x: 0.26757812
+      y: 0.9316406
+      width: 0.046875
+      height: 0.046875
+    size: {x: 96, y: 96}
+  - name: pin
+    uv:
+      serializedVersion: 2
+      x: 0.9375
+      y: 0.4658203
+      width: 0.0625
+      height: 0.07421875
+    size: {x: 128, y: 152}
+  - name: lock
+    uv:
+      serializedVersion: 2
+      x: 0.099609375
+      y: 0.9316406
+      width: 0.046875
+      height: 0.0546875
+    size: {x: 96, y: 112}

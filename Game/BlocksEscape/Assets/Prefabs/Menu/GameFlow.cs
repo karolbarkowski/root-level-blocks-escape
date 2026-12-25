@@ -18,17 +18,17 @@ namespace BlocksEscape
     // BlockAppear), then what comes pops in, one after another. Buttons are ignored until a switch has finished.
     //
     // Continue goes where Progress.ContinueLevel says; before the first level is ever started it reads START (and
-    // starts level 1). Pick Level opens the level picker (LevelPicker): the section planks under a "PICK LEVEL" sign, then
-    // the chosen section's pages of level tiles under its name. Back steps out one screen at a time.
+    // starts level 1). Pick Level opens the farm map (LevelMap): regions, a region's fields, a field's levels, with the
+    // back button and My Level below. Back zooms out one step at a time. The lower scenery makes way for the map.
     //
-    // Only the first section is free until the unlock is bought (Entitlements). While locked, Continue and the next level
-    // stay in the first section, and the unlock screen (the sign over a message plank, Buy and Not now) opens from a
-    // locked section, a locked level, or once every free level is solved. It is built in Awake from copies of the main
+    // Only the first levels are free until the unlock is bought (Entitlements, LevelMap.FreeLevels). While locked, Continue
+    // and the next level stay among them, and the unlock screen (the sign over a message plank, Buy and Not now) opens from
+    // a locked region or field, a locked level, or once every free level is solved. It is built in Awake from copies of the main
     // menu's planks. When the unlock arrives there, the game goes on to where the player was heading.
     [DisallowMultipleComponent]
     public sealed class GameFlow : MonoBehaviour
     {
-        enum Screen { Menu, Settings, Sections, Page, Level, Unlock }
+        enum Screen { Menu, Settings, Map, Level, Unlock }
 
         [SerializeField] LevelCatalog catalog;
         [SerializeField] Board board;
@@ -46,7 +46,11 @@ namespace BlocksEscape
         [SerializeField] WorldButton settingsButton;
 
         [Header("Level picker")]
-        [SerializeField] LevelPicker picker;
+        [SerializeField] LevelMap map;
+        [Tooltip("Where the back button stands while the map shows.")]
+        [SerializeField] Vector2 mapBackPlace = new Vector2(0.13f, 0.045f);
+        [Tooltip("Scenery standing lower than this on screen makes way for the map.")]
+        [SerializeField, Range(0f, 1f)] float mapSceneryBelow = 0.86f;
 
         [Header("Settings")]
         [SerializeField] GameObject settingsPage;
@@ -58,7 +62,7 @@ namespace BlocksEscape
         [SerializeField, Min(0.01f)] float popOutTime = 0.16f;
         [Tooltip("Seconds between one plank or button starting to pop and the next.")]
         [SerializeField, Min(0f)] float popStagger = 0.05f;
-        [Tooltip("Longest the stagger may spread one pop over, in seconds: long lists (the level picker's grid) stagger faster.")]
+        [Tooltip("Longest the stagger may spread one pop over, in seconds: long lists (the scenery) stagger faster.")]
         [SerializeField, Min(0f)] float maxStaggerSpread = 0.35f;
         [SerializeField, Min(0.01f)] float blockPopTime = 0.25f;
         [Tooltip("Seconds the blocks' pop-in takes to sweep from the top left corner of the board to the bottom right.")]
@@ -82,17 +86,18 @@ namespace BlocksEscape
 
         Screen _screen;
         int _level = -1; // catalog index of the level being played
-        int _section, _page; // the picker page shown or last shown
         bool _busy;      // a switch is animating
         ScreenAnchor _sign, _back;
+        Vector2 _backPlace;
+        readonly List<ScreenAnchor> _movedScenery = new(); // out of the map's way
         readonly Dictionary<GameObject, List<Vector2>> _slots = new(); // per page: the planks' places as laid out in the scene
         GameObject _unlockPage;
         WorldButton _unlockMessage, _buyButton, _notNowButton;
         Screen _unlockFrom;              // where the unlock screen was opened from, for Not now
         Func<IEnumerator> _afterUnlock;  // where the player was heading, once unlocked
 
-        // Levels that can be played now: all of them once unlocked, otherwise the first section.
-        int Playable => Entitlements.IsUnlocked ? catalog.Count : Mathf.Min(catalog.Count, picker.LevelsPerSection);
+        // Levels that can be played now: all of them once unlocked, otherwise the free ones.
+        int Playable => Entitlements.IsUnlocked ? catalog.Count : Mathf.Min(catalog.Count, map.FreeLevels);
 
         // Locked with every free level solved: Continue and the next level lead to the unlock screen.
         bool MustUnlock => Playable < catalog.Count && Progress.AllSolved(Playable);
@@ -101,6 +106,7 @@ namespace BlocksEscape
         {
             _sign = levelSign.GetComponentInParent<ScreenAnchor>();
             _back = backButton.GetComponentInParent<ScreenAnchor>();
+            _backPlace = _back.ViewportPoint;
             // The planks' places in the scene, top to bottom, are the slots the shown ones fill (LayOut).
             foreach (var page in new[] { mainPage, settingsPage })
                 _slots[page] = Planks(page, false).ConvertAll(plank => plank.ViewportPoint);
@@ -113,7 +119,7 @@ namespace BlocksEscape
             _sign.gameObject.SetActive(false);
             _back.gameObject.SetActive(false);
             if (title != null) title.gameObject.SetActive(false);
-            picker.Setup(catalog != null ? catalog.Count : 0);
+            map.Setup(catalog != null ? catalog.Count : 0);
         }
 
         void OnEnable()
@@ -126,9 +132,11 @@ namespace BlocksEscape
             Entitlements.Changed += OnEntitlementsChanged;
             Listen(pickLevelButton, ShowLevelPicker);
             Listen(settingsButton, ShowSettings);
-            picker.SectionPicked += ShowSection;
-            picker.LevelPicked += StartLevel;
-            picker.PageTurned += TurnPage;
+            map.RegionPicked += ShowRegion;
+            map.FieldPicked += ShowField;
+            map.LevelPicked += StartLevel;
+            map.Stepped += StepField;
+            map.MyLevelPicked += ShowMyLevel;
             Listen(musicButton, () => GameSettings.MusicOn = !GameSettings.MusicOn);
             Listen(soundButton, () => GameSettings.SoundOn = !GameSettings.SoundOn);
             GameSettings.Changed += UpdateSettingsLabels;
@@ -141,9 +149,11 @@ namespace BlocksEscape
                 if (button != null) button.Clicked.RemoveAllListeners();
             GameSettings.Changed -= UpdateSettingsLabels;
             Entitlements.Changed -= OnEntitlementsChanged;
-            picker.SectionPicked -= ShowSection;
-            picker.LevelPicked -= StartLevel;
-            picker.PageTurned -= TurnPage;
+            map.RegionPicked -= ShowRegion;
+            map.FieldPicked -= ShowField;
+            map.LevelPicked -= StartLevel;
+            map.Stepped -= StepField;
+            map.MyLevelPicked -= ShowMyLevel;
         }
 
         static void Listen(WorldButton button, UnityEngine.Events.UnityAction action)
@@ -156,13 +166,37 @@ namespace BlocksEscape
         public void ShowMenu() => Switch(ToMenu());
         public void ShowSettings() => Switch(ToSettings());
 
-        public void ShowLevelPicker() => Switch(ToSections());
+        public void ShowLevelPicker() => Switch(ToMap(map.FirstView, 0, 0));
 
-        // Opens a section on the page holding its first unsolved level; a locked one opens the unlock screen first.
-        public void ShowSection(int section)
+        // A locked region or field opens the unlock screen first.
+        public void ShowRegion(int region) =>
+            Go(map.IsRegionLocked(region), () => ToMap(LevelMap.View.Region, region, region * 10));
+
+        public void ShowField(int field) =>
+            Go(map.IsFieldLocked(field), () => ToMap(LevelMap.View.Field, LevelMap.RegionOf(field), field));
+
+        void Go(bool locked, Func<IEnumerator> there) => Switch(locked ? ToUnlock(there) : there());
+
+        void StepField(int step)
         {
-            IEnumerator Open() => ToPage(section, picker.FirstUnsolvedPage(section));
-            Switch(picker.IsLocked(section) ? ToUnlock(Open) : Open());
+            int field = map.CurrentField + step;
+            if (_screen == Screen.Map && map.CurrentView == LevelMap.View.Field && field >= 0 && field < map.FieldCount) ShowField(field);
+        }
+
+        // The level to play next, where the map's pin stands.
+        int MyLevel => Progress.ContinueLevel(MustUnlock ? catalog.Count : Playable);
+
+        // Zooms to the field of the level to play next; with that field open already, starts the level.
+        void ShowMyLevel()
+        {
+            int field = map.FieldOf(MyLevel), region = LevelMap.RegionOf(field);
+            if (map.CurrentView == LevelMap.View.Field && map.CurrentField == field) { StartLevel(MyLevel); return; }
+            IEnumerator There()
+            {
+                if (_screen == Screen.Map && map.CurrentView == LevelMap.View.Countryside) yield return ToMap(LevelMap.View.Region, region, field);
+                yield return ToMap(LevelMap.View.Field, region, field);
+            }
+            Go(map.IsFieldLocked(field), There);
         }
 
         // Continue: the level Progress.ContinueLevel picks among the playable ones, or the unlock screen when locked
@@ -173,12 +207,6 @@ namespace BlocksEscape
             else StartLevel(Progress.ContinueLevel(Playable));
         }
 
-        void TurnPage(int step)
-        {
-            int page = _page + step;
-            if (_screen == Screen.Page && page >= 0 && page < picker.PageCount(_section)) Switch(TurnPageTo(page));
-        }
-
         public void StartLevel(int index)
         {
             if (catalog == null || index < 0 || index >= catalog.Count) return;
@@ -187,8 +215,9 @@ namespace BlocksEscape
 
         public void Back()
         {
-            if (_screen == Screen.Page) ShowLevelPicker();
-            else if (_screen == Screen.Unlock) Switch(_unlockFrom is Screen.Sections or Screen.Page ? ToSections() : ToMenu());
+            if (_screen == Screen.Map && map.CurrentView > map.FirstView)
+                Switch(ToMap(map.CurrentView - 1, map.CurrentRegion, map.CurrentField));
+            else if (_screen == Screen.Unlock) Switch(_unlockFrom == Screen.Map ? ToMap(map.CurrentView, map.CurrentRegion, map.CurrentField) : ToMenu());
             else if (_screen != Screen.Menu) ShowMenu();
         }
 
@@ -202,10 +231,10 @@ namespace BlocksEscape
         {
             _busy = true;
             dragger.enabled = false;
-            picker.SwipeEnabled = false;
+            map.Interactive = false;
             yield return routine;
             dragger.enabled = _screen == Screen.Level;
-            picker.SwipeEnabled = _screen == Screen.Page;
+            map.Interactive = _screen == Screen.Map;
             _busy = false;
             // The unlock may have arrived while the unlock screen was still popping in.
             if (_screen == Screen.Unlock && Entitlements.IsUnlocked) Switch(AfterUnlock());
@@ -218,8 +247,7 @@ namespace BlocksEscape
             var hide = new List<ScreenAnchor> { _sign, _back };
             hide.AddRange(Planks(settingsPage, false));
             hide.AddRange(Planks(_unlockPage, false));
-            hide.AddRange(picker.AllProps());
-            yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
+            yield return Together(Pop(hide, false), Wait(TakeDownBoard()), LeaveMap());
             board.Clear();
             boardCamera.Frame(); // the cleared board has its own framing; the scenery and planks follow it
             SetLabel(continueButton, Progress.HasStarted ? "CONTINUE" : "START");
@@ -236,48 +264,61 @@ namespace BlocksEscape
             yield return Pop(show, true);
         }
 
-        IEnumerator ToSections()
+        // The farm map at one of its steps: opens it, or zooms there when it already shows.
+        IEnumerator ToMap(LevelMap.View view, int region, int field)
         {
-            _screen = Screen.Sections;
-            var hide = MainMenu(false);
-            hide.Add(_sign);
-            hide.AddRange(Planks(_unlockPage, false));
-            hide.AddRange(picker.PageOnlyProps());
-            // Coming straight from a level, its pen comes down as on the way to the menu.
-            yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
-            if (board.Content != null)
+            bool open = _screen == Screen.Map;
+            _screen = Screen.Map;
+            string caption = map.Caption(view, region, field);
+            if (open)
             {
-                board.Clear();
-                boardCamera.Frame();
+                yield return Together(Pop(new List<ScreenAnchor>(map.StepProps), false), map.ZoomTo(view, region, field), Recaption(caption));
             }
-            levelSign.Caption = "PICK LEVEL";
-            var show = new List<ScreenAnchor> { _sign };
-            show.AddRange(picker.SectionProps());
-            if (!_back.gameObject.activeSelf) show.Add(_back);
-            yield return Pop(show, true);
+            else
+            {
+                var hide = MainMenu(false);
+                hide.Add(_sign);
+                hide.Add(_back);
+                hide.AddRange(Planks(_unlockPage, false));
+                _movedScenery.Clear();
+                foreach (var prop in FindObjectsByType<ScreenAnchor>())
+                    if (prop.AvoidsBoard && prop != title && prop != _sign && prop.ViewportPoint.y < mapSceneryBelow && !hide.Contains(prop)) _movedScenery.Add(prop);
+                hide.AddRange(_movedScenery);
+                // Coming straight from a level, its pen comes down as on the way to the menu.
+                yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
+                if (board.Content != null)
+                {
+                    board.Clear();
+                    boardCamera.Frame();
+                }
+                levelSign.Caption = caption;
+                map.Refresh(MyLevel);
+                _back.ViewportPoint = mapBackPlace;
+                yield return Together(Pop(new List<ScreenAnchor> { _sign, _back, map.MyLevelProp }, true), map.Open(view, region, field));
+            }
+            if (view == LevelMap.View.Field) yield return Pop(map.StepPropsFor(field), true);
         }
 
-        IEnumerator ToPage(int section, int page)
+        // Swaps the sign's words halfway through a quick dip.
+        IEnumerator Recaption(string caption)
         {
-            _screen = Screen.Page;
-            _section = section;
-            _page = page;
-            var hide = new List<ScreenAnchor> { _sign };
-            hide.AddRange(picker.AllProps());
-            hide.AddRange(Planks(_unlockPage, false));
-            yield return Pop(hide, false);
-            levelSign.Caption = picker.SectionName(section);
-            var show = new List<ScreenAnchor> { _sign };
-            show.AddRange(picker.PageProps(section, page));
-            yield return Pop(show, true);
+            if (levelSign.Caption == caption) yield break;
+            for (float t = 0f; t < 0.12f; t += Time.deltaTime) { _sign.Pop = 1f - 0.12f * t / 0.12f; yield return null; }
+            levelSign.Caption = caption;
+            for (float t = 0f; t < 0.2f; t += Time.deltaTime) { _sign.Pop = 0.88f + 0.12f * Ease.OutBack(t / 0.2f, 3f); yield return null; }
+            _sign.Pop = 1f;
         }
 
-        // The sign stays; the tiles pop out and back in with the new page's levels.
-        IEnumerator TurnPageTo(int page)
+        // Puts the map away with its buttons, then brings the scenery back.
+        IEnumerator LeaveMap()
         {
-            _page = page;
-            yield return Pop(picker.PageOnlyProps(), false);
-            yield return Pop(picker.PageProps(_section, page), true);
+            if (!map.MyLevelProp.gameObject.activeSelf) yield break;
+            var props = new List<ScreenAnchor>(map.StepProps) { map.MyLevelProp, _back };
+            yield return Together(Pop(props, false), map.Close());
+            _back.ViewportPoint = _backPlace;
+            // While the next screen pops in; nothing waits for it.
+            if (_movedScenery.Count > 0) StartCoroutine(Pop(new List<ScreenAnchor>(_movedScenery), true));
+            _movedScenery.Clear();
         }
 
         IEnumerator ToLevel(int index)
@@ -288,9 +329,8 @@ namespace BlocksEscape
             // The back button stays when going from level to level; the sign pops out and back in with the new number.
             // From level to level the old pen comes down first (its blocks are usually gone already).
             var hide = new List<ScreenAnchor>(MainMenu(false)) { _sign };
-            hide.AddRange(picker.AllProps());
             hide.AddRange(Planks(_unlockPage, false));
-            yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
+            yield return Together(Pop(hide, false), Wait(TakeDownBoard()), LeaveMap());
             levelSign.Caption = null;
             levelSign.Number = index + 1;
             board.Initialize(LevelData.Parse(catalog.Json(index)));
@@ -338,8 +378,7 @@ namespace BlocksEscape
             _screen = Screen.Unlock;
             var hide = MainMenu(false);
             hide.Add(_sign);
-            hide.AddRange(picker.AllProps());
-            yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
+            yield return Together(Pop(hide, false), Wait(TakeDownBoard()), LeaveMap());
             if (board.Content != null)
             {
                 board.Clear();
@@ -357,7 +396,7 @@ namespace BlocksEscape
         {
             UpdateUnlockLabels();
             yield return Wait(unlockedDelay);
-            Func<IEnumerator> next = _afterUnlock ?? ToSections;
+            Func<IEnumerator> next = _afterUnlock ?? (() => ToMap(map.FirstView, 0, 0));
             _afterUnlock = null;
             yield return next();
         }
@@ -365,7 +404,7 @@ namespace BlocksEscape
         void OnEntitlementsChanged()
         {
             UpdateUnlockLabels();
-            if (_screen == Screen.Sections && !_busy) picker.SectionProps(); // relabels the planks in place
+            if (_screen == Screen.Map && !_busy) map.Refresh(MyLevel);
             if (_screen == Screen.Unlock && Entitlements.IsUnlocked) Switch(AfterUnlock());
         }
 
@@ -394,10 +433,10 @@ namespace BlocksEscape
         void UpdateUnlockLabels()
         {
             if (_buyButton == null || catalog == null) return;
-            int free = Mathf.Min(catalog.Count, picker.LevelsPerSection);
-            int sections = Mathf.Max(0, picker.SectionCount - 1);
+            int free = Mathf.Min(catalog.Count, map.FreeLevels);
+            int fields = (catalog.Count - free + map.LevelsPerField - 1) / map.LevelsPerField;
             SetLabel(_unlockMessage, TwoLines($"{(catalog.Count - free).ToString("N0", CultureInfo.InvariantCulture)} MORE LEVELS",
-                sections == 1 ? "1 NEW SECTION" : $"{sections} NEW SECTIONS"));
+                fields == 1 ? "1 NEW FIELD" : $"{fields} NEW FIELDS"));
             string price = Entitlements.Price;
             SetLabel(_buyButton,
                 Entitlements.IsUnlocked ? "UNLOCKED!" :
@@ -408,7 +447,7 @@ namespace BlocksEscape
                 price == null ? "BUY" : $"BUY {price}"); // one line: a short word over the price would letter far too big
         }
 
-        // Two lines on a plank as on the level picker's section planks, the second smaller; just the first without one.
+        // Two lines on a plank the second smaller; just the first without one.
         static string TwoLines(string top, string bottom) =>
             string.IsNullOrEmpty(bottom) ? top : $"<line-height=72%>{top}\n<size=62%>{bottom}</size>";
 
