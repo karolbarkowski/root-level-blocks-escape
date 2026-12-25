@@ -81,6 +81,7 @@ namespace BlocksEscape.EditorTools
             var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(Models + "/Farm_Atlas.png");
             var clay = Mat("Farm", "BlocksEscape/Clay", atlas);
             var asleep = Mat("Farm_Asleep", "BlocksEscape/Clay", atlas); asleep.SetFloat("_Sleep", 1);
+            Mat("Farm_Faceless", "BlocksEscape/Clay", atlas).SetFloat("_Faceless", 1);
             Mat("SoftShadow", "BlocksEscape/SoftShadow", null);
             Mat("PenFloor", "BlocksEscape/PenFloorUnlit", AssetDatabase.LoadAssetAtPath<Texture2D>(Pictures + "/Sand.png")).SetTextureScale("_BaseMap", Vector2.one / 4f);
 
@@ -98,6 +99,11 @@ namespace BlocksEscape.EditorTools
             }
             SetArray(set.FindProperty("neutralBlocks"), BlockSet("HayBale", clay, null));
             set.ApplyModifiedPropertiesWithoutUndo();
+
+            var status = new SerializedObject(AssetDatabase.LoadAssetAtPath<BlockStatusArt>("Assets/Prefabs/Block/BlockStatusArt.asset"));
+            status.FindProperty("blanketMaterial").objectReferenceValue = clay;
+            status.FindProperty("facelessMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(Materials + "/Farm_Faceless.mat");
+            status.ApplyModifiedPropertiesWithoutUndo();
 
             // A post plus eight rail arms (clockwise from +Z), enabled per cell by WallCell.Connect.
             var wall = new GameObject("Wall");
@@ -130,6 +136,7 @@ namespace BlocksEscape.EditorTools
                 so.FindProperty("headCell").vector2Value = head;
                 so.FindProperty("awakeMaterial").objectReferenceValue = awake;
                 so.FindProperty("sleepMaterial").objectReferenceValue = asleep;
+                so.FindProperty("blanket").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>($"{Models}/Blanket_{shape}.fbx").GetComponentInChildren<MeshFilter>().sharedMesh;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 blocks.Add(Save(go, Blocks).GetComponent<Block>());
             }

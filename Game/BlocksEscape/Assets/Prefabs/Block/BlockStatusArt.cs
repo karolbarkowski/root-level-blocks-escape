@@ -3,36 +3,33 @@ using UnityEngine;
 
 namespace BlocksEscape
 {
-    // Models and sizes for the state markers Block.ShowStatus puts on blocks: the sleep bubble over a frozen animal's
-    // head (with its turns-to-wake number) and the arrow on an axis-locked block.
+    // Materials, models and sizes for the state markers on blocks: the blanket over a sleeping (frozen) animal with its
+    // turns-to-wake number, the rider on a layered block, and the arrow on an axis-locked block. See Block.ShowStatus.
     [CreateAssetMenu(menuName = "Blocks Escape/Block Status Art")]
     public sealed class BlockStatusArt : ScriptableObject
     {
-        [SerializeField] GameObject sleepBubble;
+        [SerializeField] Material blanketMaterial;
+        [Tooltip("Hides faces and nightcaps: for the lower layers of a stack, and for the blanket of a block without a face.")]
+        [SerializeField] Material facelessMaterial;
         [SerializeField] GameObject axisArrow;
         [Tooltip("Font of the turns-to-wake number (Fonts/SupplyCenter SDF).")]
         [SerializeField] TMP_FontAsset font;
-        [Tooltip("Bubble scale; the model is one cell across.")]
-        [SerializeField, Min(0.1f)] float bubbleSize = 0.42f;
-        [Tooltip("Height of the bubble's centre above the top of the block, in cells.")]
-        [SerializeField] float bubbleHeight = 0.05f;
-        [Tooltip("Shift from the face centre towards the forehead, in cells, so the bubble sits between the eyes.")]
-        [SerializeField] float bubbleForward = 0.05f;
-        [Tooltip("Further shift along the screen (right, up), in cells.")]
-        [SerializeField] Vector2 bubbleScreenOffset = Vector2.zero;
-        [Tooltip("Digit height (of the font's capitals) in the bubble's own units.")]
-        [SerializeField, Min(0.05f)] float digitHeight = 0.75f;
-        [Tooltip("Centre of the number in the bubble's own space; -Z is its front.")]
-        [SerializeField] Vector3 digitOffset = new Vector3(0f, 0f, -0.1f);
+        [Tooltip("Height of the turns-to-wake number, in cells.")]
+        [SerializeField, Min(0.05f)] float numberHeight = 0.66f;
+        [Tooltip("The same on a one-cell block, or where the number shares its cell with an arrow.")]
+        [SerializeField, Min(0.05f)] float smallNumberHeight = 0.46f;
+        [Tooltip("Size of the rider, the next animal of a layered block; 1 is a one-cell block.")]
+        [SerializeField, Range(0.1f, 1f)] float riderSize = 0.62f;
+        [Tooltip("The same on a one-cell block, where the rider sits in the corner.")]
+        [SerializeField, Range(0.1f, 1f)] float smallRiderSize = 0.44f;
 
-        public GameObject SleepBubble => sleepBubble;
+        public Material BlanketMaterial => blanketMaterial;
+        public Material FacelessMaterial => facelessMaterial;
         public GameObject AxisArrow => axisArrow;
         public TMP_FontAsset Font => font;
-        public float BubbleSize => bubbleSize;
-        public float BubbleHeight => bubbleHeight;
-        public float BubbleForward => bubbleForward;
-        public Vector2 BubbleScreenOffset => bubbleScreenOffset;
-        public float DigitHeight => digitHeight;
-        public Vector3 DigitOffset => digitOffset;
+        public float NumberHeight => numberHeight;
+        public float SmallNumberHeight => smallNumberHeight;
+        public float RiderSize => riderSize;
+        public float SmallRiderSize => smallRiderSize;
     }
 }

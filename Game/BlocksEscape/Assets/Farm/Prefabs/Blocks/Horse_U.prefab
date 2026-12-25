@@ -118,3 +118,4 @@ MonoBehaviour:
   headCell: {x: 1, y: -1}
   awakeMaterial: {fileID: 2100000, guid: f731ddf22e77b4a4da1d236c44befc32, type: 2}
   sleepMaterial: {fileID: 2100000, guid: d43e02a132f43ba48b5f022af6a31d56, type: 2}
+  blanket: {fileID: -6905702033913856962, guid: f27b1a50cec37064d83e8689f9c9b99d, type: 3}

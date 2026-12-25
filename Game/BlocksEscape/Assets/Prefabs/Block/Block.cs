@@ -27,12 +27,17 @@ namespace BlocksEscape
         [SerializeField] Material awakeMaterial;
         [Tooltip("Same model with the eyes painted shut, shown while the block is frozen.")]
         [SerializeField] Material sleepMaterial;
+        [Tooltip("Blanket and nightcap for this shape, shown while the block is frozen.")]
+        [SerializeField] Mesh blanket;
 
-        const string BubbleName = "Sleep Bubble", ArrowName = "Axis Arrow", TurnsName = "Turns", LayersName = "Layers";
-        Transform _bubble;
-        Vector3 _bubbleAnchor; // above the face, in block space; the bubble is offset from it on screen
-        Vector2 _bubbleOffset;
-        int _shownTurns = -1;
+        const string BlanketName = "Blanket", NumberName = "Number", ArrowName = "Axis Arrow", TurnsName = "Turns", LayersName = "Layers", RiderName = "Rider";
+        const float PunchTime = 0.3f;
+        Transform _number; // holds the turns-to-wake number; turned to the camera and offset from its anchor on screen
+        Vector3 _numberAnchor; // in block space
+        Vector3 _numberShift; // along the screen: right, up, and towards the camera to stay clear of the blanket and snout
+        int _shownTurns;
+        float _punch; // time left of the number's hop after it changed
+        Material _hiddenFace; // set while a rider is on its way to become this block's face
 
         float _pivotHeight = float.NaN; // cached in Play mode, where the mesh no longer changes
 
@@ -107,75 +112,155 @@ namespace BlocksEscape
             return min;
         }
 
-        // Shows the block's state: a frozen block sleeps (eyes shut) with a bubble over its head counting the layers that
+        // Shows the block's state: a frozen block sleeps (eyes shut) under a blanket carrying the number of layers that
         // still have to leave the board before it wakes; an axis-locked block carries an arrow along its axis.
         public void ShowStatus(int turnsToWake, string moveAxis, BlockStatusArt art)
         {
             var body = Body();
-            if (body == null) return;
-            if (awakeMaterial != null)
-            {
-                var materials = body.sharedMaterials;
-                materials[0] = turnsToWake > 0 && sleepMaterial != null ? sleepMaterial : awakeMaterial;
-                body.sharedMaterials = materials;
-            }
+            if (body == null || art == null) return;
+            bool asleep = turnsToWake > 0, locked = moveAxis == "horizontal" || moveAxis == "vertical";
+            if (awakeMaterial != null) body.sharedMaterial = _hiddenFace != null ? _hiddenFace : FaceMaterial(asleep);
+            var rider = Rider;
+            if (rider != null && rider.TryGetComponent<MeshRenderer>(out var riderMesh)) riderMesh.sharedMaterial = FaceMaterial(asleep);
             float top = body.bounds.max.y;
 
-            _bubble = transform.Find(BubbleName);
-            if (turnsToWake > 0 && art != null && art.SleepBubble != null)
-            {
-                if (_bubble == null)
-                {
-                    _bubble = Instantiate(art.SleepBubble, transform, false).transform;
-                    _bubble.name = BubbleName;
-                    _shownTurns = -1;
-                }
-                _bubble.localScale = Vector3.one * art.BubbleSize;
-                // Between the eyes: from the face centre towards the forehead, away from the body.
-                var head = transform.TransformPoint(FootprintToLocal(headCell + Forehead() * art.BubbleForward));
-                _bubbleAnchor = transform.InverseTransformPoint(new Vector3(head.x, top + art.BubbleHeight, head.z));
-                _bubbleOffset = art.BubbleScreenOffset;
-                FaceCamera();
-                if (_shownTurns != turnsToWake)
-                {
-                    var number = WorldText.Show(_bubble, TurnsName, turnsToWake.ToString(), art.Font, art.DigitHeight);
-                    if (number != null) number.transform.localPosition = art.DigitOffset;
-                    _shownTurns = turnsToWake;
-                }
-            }
-            else if (_bubble != null)
-            {
-                DestroyChild(_bubble);
-                _bubble = null;
-            }
+            // The number goes on the cell farthest from the face, the arrow on the middle; on short blocks they share a cell.
+            bool one = footprint.Length == 1;
+            bool shared = asleep && locked && !one && (TailCell() - Center()).magnitude < 0.9f;
+            ShowBlanket(body, asleep, art);
+            // Its height is the back's: the body's highest point is the ears.
+            ShowNumber(turnsToWake, body.bounds.min.y + body.bounds.size.y * 0.8f, one || shared, 
+                one ? new Vector3(0f, -0.4f, 0.35f) : !shared ? new Vector3(0f, 0f, 0.2f) : moveAxis == "vertical" ? new Vector3(-0.17f, 0f, 0.2f) : new Vector3(0f, 0.2f, 0.2f), art);
 
             var arrow = transform.Find(ArrowName);
-            bool locked = moveAxis == "horizontal" || moveAxis == "vertical";
-            if (locked && art != null && art.AxisArrow != null)
+            if (locked && art.AxisArrow != null)
             {
                 if (arrow == null)
                 {
                     arrow = Instantiate(art.AxisArrow, transform, false).transform;
                     arrow.name = ArrowName;
                 }
-                // Centred on the block; on a one-cell block, which is all face, it is smaller.
-                var p = transform.TransformPoint(FootprintToLocal(Center()));
-                float scale = footprint.Length == 1 ? 0.6f : 1f;
-                arrow.position = new Vector3(p.x, top - 0.02f, p.z);
+                // Centred on the block, or behind the face where that is in the middle; on a one-cell block, which is all
+                // face, it is smaller.
+                bool faceInMiddle = !one && (Center() - headCell).magnitude < 0.6f;
+                var spot = shared ? TailCell() : faceInMiddle ? TailCell(asleep ? 1 : 0) : Center();
+                var p = transform.TransformPoint(FootprintToLocal(spot));
                 // Level x is world x, level y runs along world z; the model points along x.
-                var board = transform.parent != null ? transform.parent.rotation : Quaternion.identity;
+                var board = BoardRotation();
+                if (shared) p += board * (moveAxis == "vertical" ? new Vector3(0.28f, 0f, 0f) : new Vector3(0f, 0f, -0.27f)) * GridUnits.CellSize; // beside the number
+                arrow.position = new Vector3(p.x, top - 0.02f, p.z);
                 arrow.rotation = board * Quaternion.Euler(0f, moveAxis == "vertical" ? 90f : 0f, 0f);
-                arrow.localScale = Vector3.one * scale;
+                arrow.localScale = Vector3.one * (shared ? 0.55f : one ? 0.6f : 1f);
             }
             else if (arrow != null) DestroyChild(arrow);
         }
+
+        Material FaceMaterial(bool asleep) => asleep && sleepMaterial != null ? sleepMaterial : awakeMaterial;
+
+        // The blanket hangs on the body, so on a stack it covers the top layer. When the block wakes it flies off.
+        void ShowBlanket(MeshRenderer body, bool asleep, BlockStatusArt art)
+        {
+            var cover = body.transform.Find(BlanketName);
+            if (asleep && cover == null && blanket != null)
+            {
+                cover = new GameObject(BlanketName).transform;
+                cover.SetParent(body.transform, false);
+                cover.gameObject.AddComponent<MeshFilter>().sharedMesh = blanket;
+                var mesh = cover.gameObject.AddComponent<MeshRenderer>();
+                mesh.sharedMaterial = sleepMaterial != null ? art.BlanketMaterial : art.FacelessMaterial; // no face, no nightcap
+                mesh.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mesh.receiveShadows = false;
+                mesh.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                mesh.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            }
+            else if (!asleep && cover != null)
+            {
+                if (Application.isPlaying) BlanketOff.Play(cover, transform.parent);
+                else DestroyChild(cover);
+            }
+        }
+
+        void ShowNumber(int turns, float height, bool small, Vector3 shift, BlockStatusArt art)
+        {
+            _number = transform.Find(NumberName);
+            if (turns <= 0)
+            {
+                if (_number != null) DestroyChild(_number);
+                _number = null;
+                _shownTurns = 0;
+                return;
+            }
+            if (_number == null)
+            {
+                _number = new GameObject(NumberName).transform;
+                _number.SetParent(transform, false);
+                _shownTurns = 0;
+            }
+            var tail = transform.TransformPoint(FootprintToLocal(TailCell()));
+            _numberAnchor = transform.InverseTransformPoint(new Vector3(tail.x, height, tail.z));
+            _numberShift = shift * GridUnits.CellSize;
+            if (_shownTurns != turns)
+            {
+                WorldText.Show(_number, TurnsName, turns.ToString(), art.Font, small ? art.SmallNumberHeight : art.NumberHeight);
+                if (_shownTurns > 0 && Application.isPlaying) _punch = PunchTime;
+                _shownTurns = turns;
+            }
+            PlaceNumber();
+        }
+
+        // The next animal of a layered block, riding on its back.
+        public Transform Rider => transform.Find(RiderName);
+
+        // Puts the rider on: model is a one-cell block of the next type. It sits on the cell farthest from the face (the
+        // second farthest if a sleeping block's number is there), or in the front corner of a one-cell block.
+        public void AddRider(GameObject model, BlockStatusArt art)
+        {
+            var body = Body();
+            if (body == null || art == null) { DestroyObject(model); return; }
+            bool one = footprint.Length == 1;
+            var rider = model.transform;
+            rider.name = RiderName;
+            if (model.TryGetComponent<Block>(out var block)) DestroyImmediate(block); // a rider is only a model
+            rider.SetParent(transform, true);
+            var board = BoardRotation();
+            rider.rotation = board; // upright whichever way the block lies
+            rider.localScale = Vector3.one * (one ? art.SmallRiderSize : art.RiderSize);
+            var seat = transform.TransformPoint(FootprintToLocal(TailCell(frozenFor > 0 && footprint.Length > 2 ? 1 : 0)));
+            if (one) seat += board * new Vector3(0.31f, 0f, -0.33f) * GridUnits.CellSize;
+            rider.position = seat;
+            if (!model.TryGetComponent<MeshRenderer>(out var mesh)) return;
+            // Its feet sink into the back, which is lower than the body's highest point, the ears.
+            float back = body.bounds.min.y + body.bounds.size.y * (one ? 0.62f : 0.76f);
+            rider.position += Vector3.up * (back - mesh.bounds.min.y);
+        }
+
+        // Hides the block's own face until ShowFace, while the rider that becomes it is still on its way (RiderHop).
+        public void HideFace(BlockStatusArt art)
+        {
+            _hiddenFace = art != null ? art.FacelessMaterial : null;
+            var body = Body();
+            if (body != null && _hiddenFace != null) body.sharedMaterial = _hiddenFace;
+        }
+
+        public void ShowFace()
+        {
+            if (_hiddenFace == null) return;
+            _hiddenFace = null;
+            var body = Body();
+            if (body != null) body.sharedMaterial = FaceMaterial(_shownTurns > 0);
+        }
+
+        // Where a one-cell block of the same animal would stand to have its face exactly where this block has it.
+        public Vector3 HeadPosition => transform.TransformPoint(FootprintToLocal(headCell));
+
+        Quaternion BoardRotation() => transform.parent != null ? transform.parent.rotation : Quaternion.identity;
 
         // Shows a block with several types as a stack of literal layers, outermost on top: one model per type, each
         // squashed to 1/n of the height so the stack is as tall as a single block. Like a stepped cake, each layer is
         // inset by rim (in cells, per side) from the one below, so every layer shows a ledge from above; the bottom one
         // keeps the full footprint. layers are full-size models of this block's shape (top first) already posed on the
-        // board; they become children and lose their Block component.
-        public void StackLayers(IReadOnlyList<GameObject> layers, float rim)
+        // board; they become children and lose their Block component. Lower layers show no face: their ears would stick out.
+        public void StackLayers(IReadOnlyList<GameObject> layers, float rim, BlockStatusArt art)
         {
             var own = GetComponent<MeshRenderer>();
             if (own == null || layers == null || layers.Count < 2) return;
@@ -196,6 +281,7 @@ namespace BlocksEscape
                 }
                 layer.SetParent(root, true);
                 if (!layer.TryGetComponent<MeshRenderer>(out var mesh)) continue;
+                if (k > 0 && art != null && art.FacelessMaterial != null) mesh.sharedMaterial = art.FacelessMaterial;
                 // Animals differ in height, so each is squashed to exactly its share, resting on the layer below;
                 // layer 0 ends up on top.
                 var scale = layer.localScale;
@@ -225,7 +311,7 @@ namespace BlocksEscape
         // For a peel: strips the leaving block down to its top layer, the type that goes, with no markers.
         public void KeepTopLayerOnly()
         {
-            foreach (var marker in new[] { BubbleName, ArrowName })
+            foreach (var marker in new[] { NumberName, ArrowName, RiderName })
             {
                 var child = transform.Find(marker);
                 if (child != null) DestroyChild(child);
@@ -245,18 +331,20 @@ namespace BlocksEscape
 
         void LateUpdate()
         {
-            if (_bubble != null) FaceCamera();
+            if (_number == null) return;
+            _punch = Mathf.Max(0f, _punch - Time.deltaTime);
+            PlaceNumber();
         }
 
-        // The bubble is a flat badge; turning it like the camera keeps it square on screen. Straight above the head it
-        // would cover the face from this steep camera, so it sits off to the side in screen terms (camera right and up).
-        void FaceCamera()
+        // The number is flat; turning it like the camera keeps it square on screen whichever way the block lies.
+        void PlaceNumber()
         {
             var cam = Camera.main;
-            if (cam == null || _bubble == null) return;
+            if (cam == null || _number == null) return;
             var view = cam.transform;
-            _bubble.rotation = view.rotation;
-            _bubble.position = transform.TransformPoint(_bubbleAnchor) + view.right * _bubbleOffset.x + view.up * _bubbleOffset.y;
+            _number.rotation = view.rotation;
+            _number.position = transform.TransformPoint(_numberAnchor) + view.right * _numberShift.x + view.up * _numberShift.y - view.forward * _numberShift.z;
+            _number.localScale = Vector3.one * (1f + 0.45f * Mathf.Sin(Mathf.PI * _punch / PunchTime));
         }
 
         // Middle of the footprint, in footprint coordinates.
@@ -267,36 +355,35 @@ namespace BlocksEscape
             return sum / footprint.Length;
         }
 
-        // Unit direction from the face centre to the forehead, in footprint coordinates: away from the body. A one-cell
-        // block is all face, with its chin down the level (towards the camera), so its forehead is up the level.
-        Vector2 Forehead()
+        // The cell farthest from the face, or with skip the next farthest.
+        Vector2 TailCell(int skip = 0)
         {
-            var away = headCell - TailCell();
-            return away.sqrMagnitude > 1e-4f ? away.normalized : Vector2.down;
-        }
-
-        Vector2 TailCell()
-        {
-            var tail = (Vector2)footprint[0];
-            float best = -1f;
-            foreach (var c in footprint)
+            var cells = new List<Vector2Int>(footprint);
+            for (; ; skip--)
             {
-                float d = ((Vector2)c - headCell).sqrMagnitude;
-                if (d > best) { best = d; tail = c; }
+                int far = 0;
+                for (int i = 1; i < cells.Count; i++)
+                    if ((cells[i] - headCell).sqrMagnitude > (cells[far] - headCell).sqrMagnitude + 1e-4f) far = i;
+                if (skip <= 0 || cells.Count == 1) return cells[far];
+                cells.RemoveAt(far);
             }
-            return tail;
         }
 
         // Footprint coordinates (level x right, y down) to the block's local space, where level y grows towards -Z.
         static Vector3 FootprintToLocal(Vector2 cell) => new Vector3(cell.x, 0f, -cell.y) * GridUnits.CellSize;
+
+        static void DestroyObject(GameObject go)
+        {
+            if (Application.isPlaying) Destroy(go);
+            else DestroyImmediate(go);
+        }
 
         static void DestroyChild(Transform child)
         {
             // Destroy is deferred in Play mode: hide and detach it now, so it neither shows nor turns up in Find.
             child.gameObject.SetActive(false);
             child.SetParent(null, false);
-            if (Application.isPlaying) Destroy(child.gameObject);
-            else DestroyImmediate(child.gameObject);
+            DestroyObject(child.gameObject);
         }
 
         // remaining are the block's types still on it, outermost first; the prefab was chosen for the outermost one.

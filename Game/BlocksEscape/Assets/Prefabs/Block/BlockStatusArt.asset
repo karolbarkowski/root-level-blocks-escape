@@ -12,12 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c648c4f0b6b973f4eb2161eab3d24071, type: 3}
   m_Name: BlockStatusArt
   m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.BlockStatusArt
-  sleepBubble: {fileID: 4186501405516829689, guid: 200679691eb2b6c4d82ec6b88f59fe1e, type: 3}
+  blanketMaterial: {fileID: 2100000, guid: f731ddf22e77b4a4da1d236c44befc32, type: 2}
+  facelessMaterial: {fileID: 2100000, guid: bf3d3490e7eee6e4c948370d31e02804, type: 2}
   axisArrow: {fileID: 4727565845667026495, guid: f73e75b21b001e14b824ffca14d74be9, type: 3}
   font: {fileID: 11400000, guid: 2689458dbaa01a74885868bfd2f4dd3c, type: 2}
-  bubbleSize: 0.42
-  bubbleHeight: 0.05
-  bubbleForward: 0.05
-  bubbleScreenOffset: {x: 0, y: 0}
-  digitHeight: 0.75
-  digitOffset: {x: 0, y: 0, z: -0.1}
+  numberHeight: 0.66
+  smallNumberHeight: 0.46
+  riderSize: 0.62
+  smallRiderSize: 0.44

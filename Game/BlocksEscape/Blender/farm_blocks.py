@@ -1,7 +1,8 @@
 # New look: puffy blocks with modelled faces. One 2048 atlas is shared by every animal and the wood:
 #   coats: 640 px squares (5 x 5 cells at 128 px), planar from above and folded down the sides (at half length)
 #   details: 128 px tiles for eyes, snouts, ears; the sleeping eye lies one tile above the awake one (vertex alpha 0 marks eyes)
-# Vertex colour r = baked ambient occlusion.
+# Vertex colour r = baked ambient occlusion; g = 1 on faces and nightcaps, which a "faceless" material
+# hides, and .5 on tails, which it hides too, as does the sleeping one: they would poke through the blanket (Clay.shader).
 import bpy, bmesh, math, random, os, sys, numpy as np
 from mathutils import Vector, Matrix, Euler
 from mathutils.bvhtree import BVHTree
@@ -37,6 +38,7 @@ def swatch(c):
     return SW[c]
 # Every colour named in this file has its fixed place, so runs that build only some animals agree on the atlas.
 import re as _re
+# The slots follow the sorted list of colours below: after adding or removing a colour, export every animal, not just one.
 for _c in sorted(set(_re.findall(r'"(#[0-9A-F]{6})"', open(os.path.join(HERE, "farm_blocks.py"), encoding="utf8").read()))): swatch(_c)
 def paint_tile(i, base, fn):
     n = TILE*3; ys, xs = np.mgrid[0:n, 0:n]; U = ((xs+.5)/3 - 4)/(TILE-8); V = ((ys+.5)/3 - 4)/(TILE-8)
@@ -93,7 +95,15 @@ def sheep_coat(X, Y, c):
     edge = np.clip((D2-D1)/.10, 0, 1); dx, dy = X-P[I, 0], Y-P[I, 1]; lit = np.clip(.5 + (dy - dx*.7)*2.2, 0, 1)
     sh = (.80 + .20*edge**.7)*(.93 + .07*lit); c[:] = c*sh[:, None] + (1-sh[:, None])*hexc("#C9B8B4")*.55
 def horse_coat(X, Y, c):
+    r = random.Random(71); sd = np.full(X.shape, 9.); pts = []  # big soft patches, like a pinto's
+    for _ in range(6000):
+        if len(pts) == 9: break
+        q = (r.uniform(.3, 4.7), r.uniform(.3, 4.7)); R = r.uniform(.28, .46)
+        if all(math.hypot(q[0]-o[0], q[1]-o[1]) > R + o[2] + .30 for o in pts):
+            pts.append((*q, R)); a0 = r.uniform(0, 6.28); th = np.arctan2(Y-q[1], X-q[0]); sd = np.minimum(sd, np.hypot(X-q[0], Y-q[1]) - R*(1 + .16*np.sin(2*th+a0) + .10*np.sin(3*th+a0*2) + .04*np.sin(5*th)))
+    HORSESPOTS[:] = pts; blend(c, sd, hexc("#FBE9D2"), .018, .78)
     c *= (1 + .035*noise((X, Y), 31, 3) + .02*noise((X*.5, Y*4), 32, 5))[:, None]
+HORSESPOTS = []
 def cat_coat(X, Y, c):
     c *= (1 + .02*noise((X, Y), 41, 3))[:, None]; r = random.Random(7)
     w = Y + .055*np.sin(X*5.2) + .03*np.sin(X*11+1); k = np.floor(w/.36); f = np.abs(np.mod(w, .36)-.18); gap = np.sin(X*2.6 + k*2.1)
@@ -168,9 +178,21 @@ def wood(X, Y, base, dark, seed):
 ys, xs = np.mgrid[0:128, 0:1280]; w = wood(xs.ravel()/128, ys.ravel()/128, "#C47A46", "#7E4524", 5).reshape(128, 1280, 3); atlas[1920:2048, 0:1280, :3] = np.clip(w, 0, 1)
 WOOD = lambda x, y: ((10 + (x % 9.8)*128)/TEX, (1924 + min(max(y, 0), 1)*120)/TEX)
 
+# blanket: two patches of half a cell, the turned-down hem, the nightcap and its trim
+def patch(star, stitch):
+    def fn(U, V, c):
+        e = np.maximum(np.abs(U-.5), np.abs(V-.5)); along = np.where(np.abs(U-.5) > np.abs(V-.5), V, U)
+        blend(c, np.maximum(np.abs(e-.41) - .016, np.abs(np.mod(along*6, 1) - .5) - .30), hexc(stitch), AA, .8)
+        if star:
+            a = np.arctan2(V-.5, U-.5) - math.pi/2; blend(c, np.hypot(U-.5, V-.5) - (.17 + .055*np.cos(5*a)), hexc(stitch), AA, .75)
+    return fn
+QA, QB, HEM, CAP, TRIM = 106, 107, 108, 109, 110
+paint_tile(QA, "#7F6CC6", patch(False, "#B4A5EA")); paint_tile(QB, "#A494E2", patch(True, "#DDD4FA"))
+for _t, _c in ((HEM, "#E9E2FB"), (CAP, "#6F5BBB"), (TRIM, "#FFF6E6")): paint_tile(_t, _c, lambda U, V, c: None)
+
 # ------------------------------------------------------------------ parts
 class Parts:
-    def __init__(s): s.bm = bmesh.new(); s.uv = s.bm.loops.layers.uv.new("UVMap"); s.eye = s.bm.verts.layers.int.new("eye")
+    def __init__(s): s.bm = bmesh.new(); s.uv = s.bm.loops.layers.uv.new("UVMap"); s.eye = s.bm.verts.layers.int.new("eye"); s.face = s.bm.verts.layers.int.new("face")
     def add(s, ret, M, uvf, eye=0):
         vs = ret["verts"]; faces = {f for v in vs for f in v.link_faces}
         for f in faces:
@@ -279,7 +301,7 @@ def coat_offset(name, uvp, face):
     if name.startswith("Hay"): return -mn + .02  # keeps the twine through the middle of every cell
     for _ in range(400):
         o = np.array([r.uniform(.03 - mn[k], max(.031 - mn[k], 4.97 - mx[k])) for k in (0, 1)]); f = o + face
-        sp = SPOTS if name.startswith("Cow") else DOGSPOTS if name.startswith("Dog") else (); bad = sum(max(0, q[2] + .47 - math.hypot(f[0]-q[0], f[1]-q[1])) for q in sp)
+        sp = SPOTS if name.startswith("Cow") else DOGSPOTS if name.startswith("Dog") else HORSESPOTS if name.startswith("Horse") else (); bad = sum(max(0, q[2] + .47 - math.hypot(f[0]-q[0], f[1]-q[1])) for q in sp)
         if best is None or bad < best[0]: best = (bad, o)
         if bad == 0: break
     return best[1]
@@ -303,10 +325,10 @@ def ao(ob_bm, strength=1.0, n=72):
 
 def finish(p, name, col, soften=0):
     bm = p.bm; occ = {v: a + (1-a)*soften for v, a in ao(bm).items()}
-    me = bpy.data.meshes.new(name); eyes = [v[p.eye] for v in bm.verts]; vals = [occ[v] for v in bm.verts]
+    me = bpy.data.meshes.new(name); eyes = [v[p.eye] for v in bm.verts]; faces = [v[p.face] for v in bm.verts]; vals = [occ[v] for v in bm.verts]
     bm.to_mesh(me); bm.free()
     at = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-    for i, (a, e) in enumerate(zip(vals, eyes)): at.data[i].color = (max(a, .9) if e else a, 0, 0, 0 if e else 1)
+    for i, (a, e, f) in enumerate(zip(vals, eyes, faces)): at.data[i].color = (max(a, .9) if e else a, f/2, 0, 0 if e else 1)
     for f in me.polygons: f.use_smooth = True
     me.materials.append(MAT); ob = bpy.data.objects.new(name, me); col.objects.link(ob); return ob
 
@@ -335,15 +357,55 @@ def build_block(animal, shape, col):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
     top = B.HGT + B.BULGE_TOP
     # blush: soft discs hugging the top
-    tree = BVHTree.FromBMesh(bm)
+    tree = BVHTree.FromBMesh(bm); body = set(bm.verts)
     for sx in (-1, 1) if bl else ():
         ret = bmesh.ops.create_circle(bm, cap_ends=True, cap_tris=True, segments=14, radius=1); cx, cy = fx+sx*(.375 if animal == "Pig" else .385), fy-.03
         for f in {f for v in ret["verts"] for f in v.link_faces}:
             for l in f.loops: l[p.uv].uv = tile_uv(bl, l.vert.co.x*.5+.5, l.vert.co.y*.5+.5)
         for v in ret["verts"]:
             x, y = cx + v.co.x*.085, cy + v.co.y*.06; h = tree.ray_cast(Vector((x, y, 2)), Vector((0, 0, -1))); v.co = (x, y, (h[0].z if h[0] else top) + .006)
-    head(p, fx, fy, top, set(bc)); tail(p, tail_info(set(bc), fx, fy), top)
+    head(p, fx, fy, top, set(bc)); front = set(bm.verts); tail(p, tail_info(set(bc), fx, fy), top)
+    for v in bm.verts: v[p.face] = 0 if v in body else 2 if v in front else 1
     return finish(p, name, col)
+
+def build_blanket(shape, col):
+    """The patchwork blanket of a sleeping block, open over the face's cell, with the nightcap."""
+    cells, face = SHAPES[shape]; bc = {(x, -y) for x, y in cells}; fx, fy = face[0], -face[1]; one = len(bc) == 1
+    k = ANIMALS["Cow"]; ANIMALS["Cow"] = (Puffy(R=.20), none, none, None); src = build_block("Cow", shape, col); ANIMALS["Cow"] = k  # boxier than any animal, so it fits hay too
+    me = src.data; me.color_attributes.remove(me.color_attributes["Col"]); p = Parts(); bm = p.bm; bm.from_mesh(me)
+    bpy.data.objects.remove(src); p.uv = bm.loops.layers.uv["UVMap"]; p.eye = bm.verts.layers.int["eye"]; p.face = bm.verts.layers.int["face"]; bm.normal_update()
+    for v in bm.verts: v.co += v.normal*.022
+    def cut(co, no): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, dist=1e-4)
+    lo = fy - (.33 if one else .46); hi = fy + (.5 if any(abs(x-fx) < .6 and y > fy+.4 for x, y in bc) else 9); hem = .10
+    xl, xr = (.5 if any((x-fx)*s > .6 and abs(y-fy) < .6 for x, y in bc) else 9 for s in (-1, 1))  # fully open where the face is at the edge
+    for i in range(-12, 13):
+        for no in ((1, 0, 0), (0, 1, 0)): cut((i*.5, i*.5, 0), no)
+    for q in (lo, lo-hem, fy+.5, fy+.5+hem): cut((0, q, 0), (0, 1, 0))
+    for q in (-.5-hem, -.5, .5, .5+hem): cut((fx+q, 0, 0), (1, 0, 0))
+    cut((0, 0, .15), (0, 0, 1))
+    def inside(c, m): return -xl-m < c.x-fx < xr+m and lo-m < c.y < hi+m
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < .15 or inside(f.calc_center_median(), 0)], context="FACES"); bm.normal_update()
+    hems = {f for f in bm.faces if inside(f.calc_center_median(), hem)}
+    for f in bm.faces:
+        c = f.calc_center_median(); px, py = math.floor(c.x*2), math.floor(c.y*2); t = HEM if f in hems else (QA, QB)[(px+py) % 2]
+        for l in f.loops: l[p.uv].uv = tile_uv(t, min(max(l.vert.co.x*2-px, 0), 1), min(max(l.vert.co.y*2-py, 0), 1))
+    for v in {v for f in hems for v in f.verts}: v.co += v.normal*.016
+    rim = [e for e in bm.edges if e.is_boundary and any(f in hems for f in e.link_faces) and inside((e.verts[0].co+e.verts[1].co)/2, .02)]
+    nrm = {v: v.normal.copy() for e in rim for v in e.verts}; at = {v: v.co.copy() for v in nrm}
+    ret = bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"]
+    for v in (g for g in ret if isinstance(g, bmesh.types.BMVert)):
+        o = min(at, key=lambda q: (at[q]-v.co).length_squared); v.co -= nrm[o]*.07
+    for f in (g for g in ret if isinstance(g, bmesh.types.BMFace)):
+        for l in f.loops: l[p.uv].uv = tile_uv(HEM, .5, .5)
+    # nightcap: up from the forehead, then flopping over to the right
+    old = set(bm.verts); top = .93; at = lambda t: (lambda co: tile_uv(t, .5, .5)); n = 11; pts = []; rad = []
+    for i in range(n):
+        t = i/(n-1); a = t*2.5; pts.append((fx - .03 + .33*(1-math.cos(a))*.62, fy + .25 + .17*math.sin(a*.85), top - .03 + .24*math.sin(a))); rad.append(.215*(1-t)**.75 + .035)
+    p.tube(pts, rad, lambda t: tile_uv(CAP, .5, .5), 14)
+    ring = [(fx - .03 + .205*math.cos(a), fy + .245 + .15*math.sin(a), top + .02) for a in [q/16*2*math.pi for q in range(17)]]; p.tube(ring, [.052]*17, lambda t: tile_uv(TRIM, .5, .5), 8)
+    p.dome(T(*pts[-1]) @ T(.02, 0, -.02), (.085, .085, .085), at(TRIM), 12, 8, cut=-2)
+    for v in bm.verts: v[p.face] = 0 if v in old else 2
+    return finish(p, f"Blanket_{shape}", col, .25)
 
 def rbox(p, M, size, uvf, bevel=.03, seg=2):
     ret = bmesh.ops.create_cube(p.bm, size=1); vs = ret["verts"]
@@ -394,7 +456,7 @@ if __name__ == "__main__":
     tex = setup(); col = bpy.context.scene.collection; args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     only = args[0].split(",") if args and args[0] != "all" else list(SHAPES)
     if len(args) > 2: ANIMALS = {k: v for k, v in ANIMALS.items() if k in args[2].split(",")}
-    obs = [build_block(a, s, col) for a in ANIMALS for s in only] + [build_gate(a, col) for a in ANIMALS if a != "HayBale"] + (build_fence(col) if "Cow" in ANIMALS else [])
+    obs = [build_block(a, s, col) for a in ANIMALS for s in only] + [build_gate(a, col) for a in ANIMALS if a != "HayBale"] + (build_fence(col) + [build_blanket(s, col) for s in only] if "Cow" in ANIMALS else [])
     im = save_atlas(); tex.image = im
     for o in obs: export(o)
     print("TRIS", {o.name: sum(len(f.vertices)-2 for f in o.data.polygons) for o in obs})

@@ -1,5 +1,7 @@
 // Blocks, gates and fence: one atlas, soft light from the upper left worked out from the normal alone, and ambient
 // occlusion baked into vertex red. No shadow map, cookie or light probe lookups: one texture sample per pixel.
+// Vertex green 1 marks faces (and the blankets' nightcaps), 0.5 tails: _Faceless collapses both to nothing, _Sleep the
+// tails, which would poke through the blanket.
 // Vertex alpha 0 marks eyes: the sleeping version of an eye lies one 128 px tile above it in the atlas.
 Shader "BlocksEscape/Clay"
 {
@@ -7,6 +9,7 @@ Shader "BlocksEscape/Clay"
     {
         [MainTexture] _BaseMap ("Atlas", 2D) = "white" {}
         _Sleep ("Asleep", Range(0, 1)) = 0
+        [Toggle] _Faceless ("Without face", Float) = 0
     }
     SubShader
     {
@@ -23,13 +26,14 @@ Shader "BlocksEscape/Clay"
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 float _Sleep;
+                float _Faceless;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; half4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half3 normalWS : TEXCOORD1; half4 data : TEXCOORD2; }; // data: light tint, gloss
             Varyings Vert(Attributes i)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                o.positionCS = i.color.g > 0.25 && (_Faceless > 0.5 || (_Sleep > 0.5 && i.color.g < 0.75)) ? float4(0, 0, 0, 1) : TransformObjectToHClip(i.positionOS.xyz);
                 o.uv = i.uv + float2(0, i.color.a < 0.5 ? _Sleep * 0.0625 : 0);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 half ao = i.color.r;

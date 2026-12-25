@@ -34,7 +34,7 @@ namespace BlocksEscape
         [SerializeField, FormerlySerializedAs("blockTypeMaterials")] BlockTypeModels models; // block and gate prefabs per type
         [SerializeField] GameObject wallPrefab;
         [SerializeField] Material floorMaterial; // pen floor inside the fence; UVs are in cells
-        [SerializeField] BlockStatusArt statusArt; // sleep bubbles and axis arrows on blocks
+        [SerializeField] BlockStatusArt statusArt; // blankets, riders and axis arrows on blocks
         [Tooltip("How far each layer of a layered block steps in from the one below, per side, in cells.")]
         [SerializeField, Range(0f, 0.25f)] float layerRim = 0.12f;
         [Tooltip("Glow over the gates a held block fits (Shaders/GateGlow.shader).")]
@@ -328,7 +328,16 @@ namespace BlocksEscape
             _blocks[i] = block;
             block.transform.localPosition = BlockLocalPosition(i, anchor);
             block.transform.localRotation = Quaternion.Euler(0f, quarterTurns * 90f, 0f);
-            if (remaining != null && remaining.Length > 1) block.StackLayers(SpawnLayers(blockData, anchor, remaining, block.transform.parent), layerRim);
+            if (remaining != null && remaining.Length > 1)
+            {
+                block.StackLayers(SpawnLayers(blockData, anchor, remaining, block.transform.parent), layerRim, statusArt);
+                foreach (var single in models.BlocksOf(new[] { remaining[1] }))
+                {
+                    if (single == null || single.Footprint.Count != 1) continue;
+                    block.AddRider(Object.Instantiate(single.gameObject, block.transform.parent, false), statusArt);
+                    break;
+                }
+            }
             RecordPrefabInstanceChanges(block.transform);
             RecordPrefabInstanceChanges(block);
         }
@@ -383,6 +392,8 @@ namespace BlocksEscape
                         SpawnBlock(i, anchor, _rules.RemainingTypes(i));
                         if (animate && _blocks[i] != null)
                         {
+                            var rider = block.Rider;
+                            if (rider != null) RiderHop.Play(rider, _blocks[i], statusArt, exit.slideTime * 0.5f, 0.45f);
                             block.KeepTopLayerOnly();
                             BlockGrow.Play(_blocks[i], 1f - 1f / before.Length, exit.slideTime * 0.6f);
                         }
