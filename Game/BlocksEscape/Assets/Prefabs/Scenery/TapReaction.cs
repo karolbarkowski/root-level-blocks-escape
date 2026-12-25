@@ -20,6 +20,9 @@ namespace BlocksEscape
 
         public static event Action<TapReaction, Sound> PlayerSound;
 
+        // Props are pictures facing the camera (BoardCamera's pitch), so they sway about the line of sight.
+        static readonly Vector3 ViewAxis = Quaternion.Euler(70f, 0f, 0f) * Vector3.forward;
+
         const float DoorsShutAt = 1.25f; // when the closing swing hits the frame, before its little rebound
 
 
@@ -31,6 +34,10 @@ namespace BlocksEscape
         [SerializeField, Min(0)] int particleCount = 6;
         [Tooltip("Scale of the tap area around the model; above 1 makes small props easier to hit with a finger.")]
         [SerializeField, Min(1f)] float hitScale = 1f;
+        [Tooltip("Half extents of the pond's water, in the model's own units.")]
+        [SerializeField] Vector2 waterExtents = new Vector2(2.2f, 1.9f);
+        [Tooltip("The barn's pictures from closed to open.")]
+        [SerializeField] Material[] doors = Array.Empty<Material>();
         [Tooltip("Hop height in the model's own units.")]
         [SerializeField] float hopHeight = 0.6f;
 
@@ -38,8 +45,6 @@ namespace BlocksEscape
         Renderer[] _renderers;
         Vector3 _restPosition, _restScale;
         Quaternion _restRotation;
-        Transform[] _hinges;
-        float[] _hingeSigns;
         ParticleSystem _fx;
         float _time = -1f;
         float _seed;
@@ -116,7 +121,7 @@ namespace BlocksEscape
 
         // Reacts as if tapped at its natural spot (the middle of the pond's water), for the scenery's cheer when a level is
         // solved (Celebration).
-        public void Cheer() => React(kind == Kind.Ripple ? _model.TransformPoint(new Vector3(0f, 0.045f, 0f)) : transform.position, false);
+        public void Cheer() => React(kind == Kind.Ripple ? _model.position : transform.position, false);
 
         // Whether the prop is shown: ScreenAnchor hides props that would overlap the board on this screen.
         public bool IsShown
@@ -138,8 +143,8 @@ namespace BlocksEscape
             {
                 case Kind.Shake:
                 {
-                    float a = 8f * Mathf.Exp(-t * 4.5f);
-                    _model.localRotation = _restRotation * Quaternion.Euler(a * Mathf.Sin(t * 27f + _seed), 0f, a * Mathf.Sin(t * 23f));
+                    float a = 3.2f * Mathf.Exp(-t * 4.5f);
+                    _model.localRotation = _restRotation * Quaternion.AngleAxis(a * Mathf.Sin(t * 23f), ViewAxis);
                     if (t > 1.2f) Finish();
                     break;
                 }
@@ -147,14 +152,14 @@ namespace BlocksEscape
                 {
                     float s = Mathf.Exp(-t * 6f) * Mathf.Sin(t * 22f);
                     _model.localScale = Vector3.Scale(_restScale, new Vector3(1f + 0.08f * s, 1f - 0.14f * s, 1f + 0.08f * s));
-                    _model.localRotation = _restRotation * Quaternion.Euler(0f, 0f, 4f * Mathf.Exp(-t * 5f) * Mathf.Sin(t * 17f + _seed));
+                    _model.localRotation = _restRotation * Quaternion.AngleAxis(4f * Mathf.Exp(-t * 5f) * Mathf.Sin(t * 17f + _seed), ViewAxis);
                     if (t > 0.9f) Finish();
                     break;
                 }
                 case Kind.Wobble:
                 {
                     float a = 12f * Mathf.Exp(-t * 5f);
-                    _model.localRotation = _restRotation * Quaternion.Euler(a * Mathf.Sin(t * 20f), 0f, a * Mathf.Sin(t * 16f + _seed));
+                    _model.localRotation = _restRotation * Quaternion.AngleAxis(a * Mathf.Sin(t * 20f), ViewAxis);
                     if (t > 0.9f) Finish();
                     break;
                 }
@@ -175,8 +180,7 @@ namespace BlocksEscape
                 {
                     // Open briskly, pause, swing shut with a little bounce.
                     float open = t < 0.35f ? EaseOut(t / 0.35f) : t < 0.9f ? 1f : 1f - BounceIn(Mathf.Clamp01((t - 0.9f) / 0.5f));
-                    for (int i = 0; i < Hinges().Length; i++)
-                        _hinges[i].localRotation = Quaternion.Euler(0f, _hingeSigns[i] * 75f * open, 0f);
+                    ShowDoors(open);
                     if (t >= DoorsShutAt && !_shutSounded)
                     {
                         _shutSounded = true;
@@ -198,51 +202,38 @@ namespace BlocksEscape
             _model.localPosition = _restPosition;
             _model.localRotation = _restRotation;
             _model.localScale = _restScale;
-            if (kind == Kind.Doors) foreach (var hinge in Hinges()) hinge.localRotation = Quaternion.identity;
+            if (kind == Kind.Doors) ShowDoors(0f);
         }
 
-        // Door hinges are the model's children named "Hinge ..." (SceneryModelsSetup), each holding one leaf. A leaf swings
-        // towards the camera (-Z), whichever side of its hinge it is on.
-        Transform[] Hinges()
+        void ShowDoors(float open)
         {
-            if (_hinges != null) return _hinges;
-            var hinges = new List<Transform>();
-            var signs = new List<float>();
-            foreach (Transform child in _model)
-            {
-                if (!child.name.StartsWith("Hinge") || child.childCount == 0) continue;
-                var leaf = child.GetChild(0);
-                var mesh = leaf.GetComponent<MeshFilter>();
-                var center = leaf.localPosition + (mesh != null && mesh.sharedMesh != null ? mesh.sharedMesh.bounds.center : Vector3.zero);
-                hinges.Add(child);
-                signs.Add(Mathf.Sign(center.x));
-            }
-            _hinges = hinges.ToArray();
-            _hingeSigns = signs.ToArray();
-            return _hinges;
+            if (doors.Length < 3 || !_model.TryGetComponent<MeshRenderer>(out var barn)) return;
+            var picture = doors[open < 0.3f ? 0 : open < 0.8f ? 1 : 2];
+            if (barn.sharedMaterial != picture) barn.sharedMaterial = picture;
         }
 
         // Where the ray meets the pond's water, kept inside the water so the rings don't spill onto the bank.
         Vector3 OnWater(Ray ray)
         {
-            var water = new Plane(Vector3.up, _model.TransformPoint(new Vector3(0f, 0.045f, 0f)));
+            var water = new Plane(Vector3.up, _model.position);
             if (!water.Raycast(ray, out float d)) return _model.position;
             var local = _model.InverseTransformPoint(ray.GetPoint(d));
-            var flat = new Vector2(local.x / 1.1f, local.z / 0.85f); // the water's half extents, a bit inside the edge
+            var flat = new Vector2(local.x / waterExtents.x, local.z / waterExtents.y); // the water's half extents, a bit inside the edge
             if (flat.sqrMagnitude > 1f) flat.Normalize();
-            return _model.TransformPoint(new Vector3(flat.x * 1.1f, 0.045f, flat.y * 0.85f));
+            return _model.TransformPoint(new Vector3(flat.x * waterExtents.x, 0f, flat.y * waterExtents.y));
         }
 
         void Burst(Vector3 point)
         {
             if (particles == null || particleCount == 0) return;
             if (_fx == null) _fx = kind == Kind.Ripple ? ParticleFx.Ripples(transform, particles, particleColor) : ParticleFx.Leaves(transform, particles, particleColor, particleColor2);
+            foreach (var r in _fx.GetComponentsInChildren<ParticleSystemRenderer>()) r.sortingOrder = 1; // over the pictures
             var bounds = WorldBounds();
             if (kind == Kind.Ripple)
             {
                 // The rings come from the system's timed bursts, so it restarts rather than emitting at once.
                 _fx.transform.position = point + Vector3.up * 0.01f;
-                ParticleFx.SetRippleSize(_fx, bounds.size.x * 0.32f);
+                ParticleFx.SetRippleSize(_fx, waterExtents.x * transform.lossyScale.x * 0.8f);
                 _fx.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 _fx.Play();
                 return;

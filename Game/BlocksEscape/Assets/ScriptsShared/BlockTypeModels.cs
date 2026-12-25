@@ -6,7 +6,7 @@ namespace BlocksEscape.Levels
 {
     // Game-only look of block types: per type id (from the shared block-types.json) the block prefabs, one per shape,
     // and the gate cell prefab. Blocks without a type (neutral blockers) use the neutral block prefabs.
-    // Built by Blocks Escape/Animals/Build All Animal Prefabs from the models in Prefabs/Block/<Animal>.
+    // Built by Blocks Escape/Build Farm Art (FarmSetup) from the models in Farm/Models.
     [CreateAssetMenu(menuName = "Blocks Escape/Block Type Models", fileName = "BlockTypeModels")]
     public sealed class BlockTypeModels : ScriptableObject
     {

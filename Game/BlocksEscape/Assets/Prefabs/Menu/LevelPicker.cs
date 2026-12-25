@@ -18,7 +18,7 @@ namespace BlocksEscape
         [Header("Sections")]
         [Tooltip("One plank per section, top to bottom.")]
         [SerializeField] GameObject sectionPage;
-        [SerializeField, Min(1)] int levelsPerSection = 200;
+        [SerializeField, Min(1)] int levelsPerSection = 10;
         [SerializeField] string[] sectionNames = { "MEADOW", "ORCHARD", "POND", "BARNYARD", "HAYLOFT", "HILLTOP" };
 
         [Header("Level pages")]

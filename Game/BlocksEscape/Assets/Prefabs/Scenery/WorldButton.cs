@@ -13,7 +13,7 @@ namespace BlocksEscape
     public sealed class WorldButton : MonoBehaviour
     {
         [SerializeField] Camera viewCamera;
-        [Tooltip("Height scale while pressed.")]
+        [Tooltip("Scale while pressed.")]
         [SerializeField, Range(0.5f, 1f)] float pressedSquash = 0.8f;
         [SerializeField, Min(0.01f)] float animationTime = 0.08f;
         [Tooltip("How far the pointer may move while pressed and still click, as a share of the screen height.")]
@@ -62,15 +62,14 @@ namespace BlocksEscape
             float target = _pressed ? pressedSquash : 1f;
             if (_squash == target) return; // at rest: the model is left alone
             _squash = Mathf.MoveTowards(_squash, target, (1f - pressedSquash) / animationTime * Time.unscaledDeltaTime);
-            var scale = _visual.localScale;
-            _visual.localScale = new Vector3(scale.x, _squash, scale.z);
+            _visual.localScale = Vector3.one * _squash;
         }
 
         void OnDisable()
         {
             _pressed = false;
             _squash = 1f;
-            if (_visual != null) _visual.localScale = new Vector3(_visual.localScale.x, 1f, _visual.localScale.z);
+            if (_visual != null) _visual.localScale = Vector3.one;
         }
 
         bool IsUnder(Vector2 screen)

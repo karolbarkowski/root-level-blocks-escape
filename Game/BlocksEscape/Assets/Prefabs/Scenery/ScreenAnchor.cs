@@ -193,7 +193,7 @@ namespace BlocksEscape
             }
             Renderers.Clear();
             if (!any) return false;
-            var shrink = new Vector3(prop.size.x * 0.25f, 0f, prop.size.z * 0.25f);
+            var shrink = new Vector3(prop.size.x * 0.4f, 0f, prop.size.z * 0.4f);
             prop.size -= shrink;
             return prop.min.x < board.max.x && prop.max.x > board.min.x &&
                    prop.min.z < board.max.z && prop.max.z > board.min.z;

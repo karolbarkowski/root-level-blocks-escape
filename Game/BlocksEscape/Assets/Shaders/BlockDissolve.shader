@@ -1,5 +1,5 @@
-// A block leaving through its gate (BlockExit): the block's own texture, lit like the blocks (main light with shadows
-// and ambient), dissolving from the bottom up into light. _Dissolve (0..1) eats the model away along its height with
+// A block leaving through its gate (BlockExit): the block's own texture, lit like the blocks (Clay.hlsl),
+// dissolving from the bottom up into light. _Dissolve (0..1) eats the model away along its height with
 // noise, leaving a glowing edge; _Glow brightens what is left towards _EdgeColor.
 //
 // BlockExit gives each leaving block an instance of this material per texture, with _Bottom and _Height set to the
@@ -75,15 +75,14 @@ Shader "BlocksEscape/BlockDissolve"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Clay.hlsl"
 
             struct Attributes
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                half4 color : COLOR;
             };
 
             struct Varyings
@@ -92,6 +91,7 @@ Shader "BlocksEscape/BlockDissolve"
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                half3 occlusion : TEXCOORD3;
             };
 
             Varyings Vert(Attributes input)
@@ -101,6 +101,7 @@ Shader "BlocksEscape/BlockDissolve"
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.occlusion = ClayOcclusion(input.color.r);
                 return output;
             }
 
@@ -111,70 +112,12 @@ Shader "BlocksEscape/BlockDissolve"
 
                 float3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 float3 normalWS = normalize(input.normalWS);
-                Light light = GetMainLight(TransformWorldToShadowCoord(input.positionWS));
-                float ndl = saturate(dot(normalWS, light.direction));
-                float3 color = albedo * (light.color * ndl * light.shadowAttenuation + SampleSH(normalWS));
+                float3 color = albedo * ClayLight(normalWS) * input.occlusion;
 
                 color = lerp(color, _EdgeColor.rgb, _Glow * 0.35);
                 float edge = 1.0 - saturate(remaining / _EdgeWidth);
                 color += _EdgeColor.rgb * edge * step(0.001, _Dissolve) * 2.0;
                 return half4(color, 1);
-            }
-            ENDHLSL
-        }
-
-        Pass
-        {
-            Name "ShadowCaster"
-            Tags { "LightMode" = "ShadowCaster" }
-            ColorMask 0
-
-            HLSLPROGRAM
-            #pragma vertex Vert
-            #pragma fragment Frag
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-
-            float3 _LightDirection;
-            float3 _LightPosition;
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS : NORMAL;
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float3 positionWS : TEXCOORD0;
-            };
-
-            Varyings Vert(Attributes input)
-            {
-                Varyings output;
-                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
-                    float3 lightDirection = normalize(_LightPosition - positionWS);
-                #else
-                    float3 lightDirection = _LightDirection;
-                #endif
-                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirection));
-                #if UNITY_REVERSED_Z
-                    positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
-                #else
-                    positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
-                #endif
-                output.positionCS = positionCS;
-                output.positionWS = positionWS;
-                return output;
-            }
-
-            half4 Frag(Varyings input) : SV_Target
-            {
-                clip(Remaining(input.positionWS));
-                return 0;
             }
             ENDHLSL
         }

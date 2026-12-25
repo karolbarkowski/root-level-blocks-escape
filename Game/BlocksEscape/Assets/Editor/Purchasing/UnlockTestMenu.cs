@@ -7,7 +7,7 @@ namespace BlocksEscape.EditorTools
     // the start of play mode, so forgetting the cached unlock locks the game again.
     static class UnlockTestMenu
     {
-        const int FreeLevels = 200;
+        const int FreeLevels = 10; // Levels Per Section of the scene's LevelPicker
 
         [MenuItem("Blocks Escape/Testing/Forget Unlock")]
         static void ForgetUnlock()

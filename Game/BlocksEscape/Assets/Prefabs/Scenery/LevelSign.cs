@@ -16,6 +16,8 @@ namespace BlocksEscape
         [SerializeField] TMP_FontAsset font;
         [Tooltip("Centre of the number on the sign, in the sign's local space.")]
         [SerializeField] Vector3 numberCenter = new Vector3(0f, 1f, -0.16f);
+        [Tooltip("Turns the text to lie on the sign's boards.")]
+        [SerializeField] Vector3 rotation;
         [SerializeField, Min(0.01f)] float digitHeight = 0.6f;
         [Tooltip("Widest the number may get on the panel, in the sign's local units.")]
         [SerializeField, Min(0.1f)] float maxWidth = 3.4f;
@@ -83,9 +85,11 @@ namespace BlocksEscape
 
         public void Rebuild()
         {
-            string shown = !string.IsNullOrEmpty(_caption) ? _caption : Number > 0 ? Number.ToString() : null;
+            string shown = !string.IsNullOrEmpty(_caption) ? _caption : Number > 0 ? $"LEVEL {Number}" : null;
             var text = WorldText.Show(transform, NumberRootName, shown, font, digitHeight, maxWidth);
-            if (text != null) text.transform.localPosition = numberCenter;
+            if (text == null) return;
+            text.transform.localPosition = numberCenter;
+            text.transform.localRotation = Quaternion.Euler(rotation);
         }
     }
 }

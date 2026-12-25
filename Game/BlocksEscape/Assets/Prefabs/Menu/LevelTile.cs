@@ -9,11 +9,11 @@ namespace BlocksEscape
     [RequireComponent(typeof(WorldLabel))]
     public sealed class LevelTile : MonoBehaviour
     {
-        [SerializeField] Mesh plainMesh;
-        [SerializeField] Mesh solvedMesh;
+        [SerializeField] Material plainMaterial;
+        [SerializeField] Material solvedMaterial;
 
         WorldLabel _label;
-        MeshFilter _model;
+        MeshRenderer _model;
 
         // Catalog index of the level the tile opens; -1 when unused.
         public int Level { get; private set; } = -1;
@@ -21,11 +21,11 @@ namespace BlocksEscape
         public void Show(int level, bool solved)
         {
             if (_label == null) _label = GetComponent<WorldLabel>();
-            if (_model == null) _model = GetComponentInChildren<MeshFilter>(true);
+            if (_model == null) _model = transform.GetChild(0).GetComponent<MeshRenderer>();
             Level = level;
             _label.Text = (level + 1).ToString();
-            var mesh = solved ? solvedMesh : plainMesh;
-            if (_model != null && mesh != null) _model.sharedMesh = mesh;
+            var material = solved ? solvedMaterial : plainMaterial;
+            if (_model != null && material != null) _model.sharedMaterial = material;
         }
     }
 }

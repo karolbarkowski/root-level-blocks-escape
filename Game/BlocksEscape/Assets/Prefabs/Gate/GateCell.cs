@@ -59,7 +59,7 @@ namespace BlocksEscape
         {
             if (_glowMesh != null) return _glowMesh;
             float h = GridUnits.CellSize * 0.5f, top = GlowHeight * GridUnits.CellSize;
-            float lift = 0.07f * GridUnits.CellSize; // the floor line lies just above the tile, which is 0.06 cells thick
+            float lift = 0.16f * GridUnits.CellSize; // the floor line lies just above the tile and the face on it
             float flare = 1f + GlowFlare / 0.5f;
             var corners = new[] { new Vector3(-h, 0f, -h), new Vector3(h, 0f, -h), new Vector3(h, 0f, h), new Vector3(-h, 0f, h) };
             var vertices = new System.Collections.Generic.List<Vector3>();

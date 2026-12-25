@@ -37,6 +37,10 @@ namespace BlocksEscape
                 var renderer = tmp.GetComponent<MeshRenderer>();
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            // Over the picture it is written on, whatever that picture's order.
+            foreach (Transform sibling in parent)
+                if (sibling != tmp.transform && sibling.TryGetComponent<MeshRenderer>(out var picture)) tmp.sortingOrder = picture.sortingOrder + 1;
+            if (parent.TryGetComponent<MeshRenderer>(out var own)) tmp.sortingOrder = own.sortingOrder + 1;
             tmp.font = font;
             // TextMeshPro sizes 3D text at a tenth of a unit per point, relative to the size the font was sampled at.
             var face = font.faceInfo;

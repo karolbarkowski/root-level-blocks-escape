@@ -104,6 +104,8 @@ Most layouts produce a level within seconds. Pillars and mixed boards with 6–7
 
 ### Building the game's level set
 
+The game currently ships 60 levels made with [`LevelDesigner`](LevelDesigner/README.md), 10 per section. The curriculum below built the earlier 1,200-level set; exporting it again replaces them and needs 200 levels per section.
+
 [`LevelGenerator/curriculum.json`](LevelGenerator/curriculum.json) defines both the generated level pools and the order they reach the game in:
 
 ```powershell

@@ -11,7 +11,7 @@ import bpy, bmesh, math, random, os, numpy as np
 from mathutils import Vector, Matrix, Euler
 from mathutils.geometry import delaunay_2d_cdt
 
-GAME = r"D:\Dev\RootLevel.It\root-level-blocks-escape\Game\BlocksEscape"
+GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARC = 3                          # segments per 90° corner
 TEX = 4096; D_CAP = 320; D_SIDE = 224; PAD = 6
 GATE_TEX = 1024; TILE = 0.94; TILE_H = 0.06; TOP_PX = 800
@@ -30,6 +30,20 @@ SHAPES = {
     "S":            ([(1, -1), (2, -1), (0, 0), (1, 0)], (1, -0.5)),
     "SMirror":      ([(-2, -1), (-1, -1), (-1, 0), (0, 0)], (-1, -0.5)),
     "T":            ([(0, -2), (0, -1), (1, -1), (0, 0)], (0, -1)),
+}
+
+# The bigger blocks don't fit into the same atlas; build_big() bakes them into a second one, "<Animal>Big".
+BIG_SHAPES = {
+    "Plus":        ([(0, -2), (-1, -1), (0, -1), (1, -1), (0, 0)], (0, -2)),
+    "BigCorner":   ([(0, -2), (1, -2), (2, -2), (0, -1), (0, 0)], (0, -2)),
+    "P":           ([(0, -2), (1, -2), (0, -1), (1, -1), (0, 0)], (0.5, -2)),
+    "PMirror":     ([(-1, -2), (0, -2), (-1, -1), (0, -1), (0, 0)], (-0.5, -2)),
+    "U":           ([(0, -1), (1, -1), (2, -1), (0, 0), (2, 0)], (1, -1)),
+    "2x3":         ([(x, y) for y in (-2, -1, 0) for x in (0, 1)], (0.5, -2)),
+    "BigT":        ([(-1, -2), (0, -2), (1, -2), (0, -1), (0, 0)], (0, -2)),
+    "LongL":       ([(-1, -3), (0, -3), (0, -2), (0, -1), (0, 0)], (0, -3)),
+    "LongLMirror": ([(0, -3), (1, -3), (0, -2), (0, -1), (0, 0)], (0, -3)),
+    "3x3":         ([(x, y) for y in (-2, -1, 0) for x in (0, 1, 2)], (1, -2)),
 }
 
 def hexc(h):
@@ -908,3 +922,18 @@ def build(name, do_export=False):
 
 def build_all(names=("Pig", "Chicken", "Sheep", "Horse", "Cat", "Dog"), do_export=False):
     for n in names: build(n, do_export)
+
+def build_big(name, do_export=False):
+    """The bigger blocks (BIG_SHAPES) of one animal, as a model set of their own: Prefabs/Block/<Animal>Big. A little
+    fewer pixels per cell than the small ones, so all of them fit one atlas; the gate comes from build()."""
+    import copy
+    global SHAPES, D_CAP, D_SIDE
+    A = copy.copy(ANIMALS[name]); A.name = name + "Big"; A.has_gate = False
+    kept = SHAPES, D_CAP, D_SIDE
+    SHAPES, D_CAP, D_SIDE = BIG_SHAPES, 300, 200
+    try:
+        build_blocks(A, ROWS[name] - 20)
+        if do_export: export(A)
+    finally:
+        SHAPES, D_CAP, D_SIDE = kept
+    print("built", A.name)
