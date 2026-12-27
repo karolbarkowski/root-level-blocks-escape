@@ -7,8 +7,9 @@ namespace BlocksEscape
     // and the last level played. Every playable level is open, so the solved levels can have gaps.
     public static class Progress
     {
-        const string SolvedKey = "progress.solved";
-        const string LastPlayedKey = "progress.lastPlayed";
+        // Fake levels (testing only) keep their own progress.
+        static string SolvedKey => FakeLevels.Count > 0 ? "progress.fake.solved" : "progress.solved";
+        static string LastPlayedKey => FakeLevels.Count > 0 ? "progress.fake.lastPlayed" : "progress.lastPlayed";
 
         static byte[] _solved;
 
@@ -34,6 +35,19 @@ namespace BlocksEscape
             PlayerPrefs.SetString(SolvedKey, Convert.ToBase64String(_solved));
             PlayerPrefs.Save();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        // Marks the first levels solved at once, all but one.
+        internal static void MarkSolved(int count, int except)
+        {
+            _solved = new byte[(count + 7) / 8];
+            for (int i = 0; i < count; i++) if (i != except) _solved[i / 8] |= (byte)(1 << (i % 8));
+            PlayerPrefs.SetString(SolvedKey, Convert.ToBase64String(_solved));
+        }
+
+        // Reads the progress again, after switching between real and fake levels.
+        internal static void Reload() => _solved = null;
+#endif
 
         // Index of the last level started, or -1 before the first.
         public static int LastPlayed

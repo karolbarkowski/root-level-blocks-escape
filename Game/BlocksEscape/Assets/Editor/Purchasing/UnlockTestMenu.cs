@@ -37,6 +37,29 @@ namespace BlocksEscape.EditorTools
                 : "Unlock forgotten, but the editor still unlocks every level; turn on Testing > Lock Paid Levels to lock them.");
         }
 
+        // Pretends there are 3,000 levels, to see the level map at full size. Not while playing: the map is laid out at the start.
+        const string FakeMenu = "Blocks Escape/Testing/Fake Levels/";
+
+        [MenuItem(FakeMenu + "3,000 Levels, New Player")] static void FakeNew() => Fake(3000, 0);
+        [MenuItem(FakeMenu + "3,000 Levels, Partway")] static void FakePartway() => Fake(3000, 1247);
+        [MenuItem(FakeMenu + "3,000 Levels, Nearly Done")] static void FakeNearlyDone() => Fake(3000, 2951);
+        [MenuItem(FakeMenu + "Off (Real Levels)")] static void FakeOff() => Fake(0, 0);
+        [MenuItem(FakeMenu + "3,000 Levels, New Player", true)] static bool FakeNewValid() => !EditorApplication.isPlaying;
+        [MenuItem(FakeMenu + "3,000 Levels, Partway", true)] static bool FakePartwayValid() => !EditorApplication.isPlaying;
+        [MenuItem(FakeMenu + "3,000 Levels, Nearly Done", true)] static bool FakeNearlyDoneValid() => !EditorApplication.isPlaying;
+        [MenuItem(FakeMenu + "Off (Real Levels)", true)]
+        static bool FakeOffValid()
+        {
+            Menu.SetChecked(FakeMenu + "Off (Real Levels)", FakeLevels.Count == 0);
+            return !EditorApplication.isPlaying;
+        }
+
+        static void Fake(int count, int solved)
+        {
+            FakeLevels.Set(count, solved);
+            Debug.Log(count == 0 ? "Back to the real levels and progress." : $"Pretending there are {count} levels, {solved} of them solved; the real progress is kept. Press Play.");
+        }
+
         // Marks every free level solved, so Continue and the next level lead to the unlock screen.
         [MenuItem("Blocks Escape/Testing/Solve Free Levels")]
         static void SolveFreeLevels()

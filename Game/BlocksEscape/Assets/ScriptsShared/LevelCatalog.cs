@@ -20,7 +20,10 @@ namespace BlocksEscape
 
         int _count = -1;
 
-        public int Count
+        // How many levels the game offers: the real ones, or more while testing with FakeLevels.
+        public int Count => RealCount > 0 && FakeLevels.Count > 0 ? FakeLevels.Count : RealCount;
+
+        int RealCount
         {
             get
             {
@@ -33,8 +36,9 @@ namespace BlocksEscape
         public string Json(int index)
         {
             if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
+            index %= RealCount; // fake levels repeat the real ones
             var data = pack.GetData<byte>(); // a view of the asset's bytes, not a copy
-            int header = 4 + 4 * (Count + 1);
+            int header = 4 + 4 * (RealCount + 1);
             int start = header + ReadInt(data, 4 + 4 * index);
             int end = header + ReadInt(data, 4 + 4 * (index + 1));
             return Encoding.UTF8.GetString(data.GetSubArray(start, end - start).AsReadOnlySpan());
