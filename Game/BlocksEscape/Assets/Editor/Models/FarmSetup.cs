@@ -345,7 +345,6 @@ namespace BlocksEscape.EditorTools
                 float size = Info(picture).size;
                 if (picture is "Title" or "Sign") Set(anchor, ("viewportPoint", new Vector2(Info(picture).u, Info(picture).v)));
                 if (anchor.name == "Back Button") Set(anchor, ("viewportPoint", new Vector2(0.5f, 0.178f)));
-                if (anchor.name == "My Level") size *= 1.1f;
                 if (anchor.transform.parent.name == "Main Page") size *= 1.2f;
                 if (anchor.name == "Next Field")
                 {

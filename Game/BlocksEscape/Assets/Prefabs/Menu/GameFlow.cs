@@ -18,8 +18,8 @@ namespace BlocksEscape
     // BlockAppear), then what comes pops in, one after another. Buttons are ignored until a switch has finished.
     //
     // Continue goes where Progress.ContinueLevel says; before the first level is ever started it reads START (and
-    // starts level 1). Pick Level opens the farm map (LevelMap): regions, then a region's trail of levels, with the
-    // back button and My Level below. Back zooms out again. The lower scenery makes way for the map.
+    // starts level 1). Pick Level opens the farm map (LevelMap): regions, then a region's list of levels, between the
+    // sign and the back button. Back zooms out again. The scenery beside it makes way for the map.
     //
     // Only the first levels of each region are free until the unlock is bought (Entitlements, LevelMap). While locked, Continue
     // and the next level stay among them, and the unlock screen (the sign over a message plank, Buy and Not now) opens from
@@ -47,10 +47,8 @@ namespace BlocksEscape
 
         [Header("Level picker")]
         [SerializeField] LevelMap map;
-        [Tooltip("Where the back button stands while the map shows.")]
-        [SerializeField] Vector2 mapBackPlace = new Vector2(0.13f, 0.045f);
-        [Tooltip("Scenery standing lower than this on screen makes way for the map.")]
-        [SerializeField, Range(0f, 1f)] float mapSceneryBelow = 0.86f;
+        [Tooltip("Scenery standing between these heights on screen makes way for the map.")]
+        [SerializeField] Vector2 mapHeights = new Vector2(0.21f, 0.8f);
 
         [Header("Settings")]
         [SerializeField] GameObject settingsPage;
@@ -88,7 +86,6 @@ namespace BlocksEscape
         int _level = -1; // catalog index of the level being played
         bool _busy;      // a switch is animating
         ScreenAnchor _sign, _back;
-        Vector2 _backPlace;
         readonly List<ScreenAnchor> _movedScenery = new(); // out of the map's way
         readonly Dictionary<GameObject, List<Vector2>> _slots = new(); // per page: the planks' places as laid out in the scene
         GameObject _unlockPage;
@@ -106,7 +103,6 @@ namespace BlocksEscape
         {
             _sign = levelSign.GetComponentInParent<ScreenAnchor>();
             _back = backButton.GetComponentInParent<ScreenAnchor>();
-            _backPlace = _back.ViewportPoint;
             // The planks' places in the scene, top to bottom, are the slots the shown ones fill (LayOut).
             foreach (var page in new[] { mainPage, settingsPage })
                 _slots[page] = Planks(page, false).ConvertAll(plank => plank.ViewportPoint);
@@ -134,7 +130,6 @@ namespace BlocksEscape
             Listen(settingsButton, ShowSettings);
             map.RegionPicked += ShowRegion;
             map.LevelPicked += StartLevel;
-            map.MyLevelPicked += ShowMyLevel;
             Listen(musicButton, () => GameSettings.MusicOn = !GameSettings.MusicOn);
             Listen(soundButton, () => GameSettings.SoundOn = !GameSettings.SoundOn);
             GameSettings.Changed += UpdateSettingsLabels;
@@ -149,7 +144,6 @@ namespace BlocksEscape
             Entitlements.Changed -= OnEntitlementsChanged;
             map.RegionPicked -= ShowRegion;
             map.LevelPicked -= StartLevel;
-            map.MyLevelPicked -= ShowMyLevel;
         }
 
         static void Listen(WorldButton button, UnityEngine.Events.UnityAction action)
@@ -164,21 +158,12 @@ namespace BlocksEscape
 
         public void ShowLevelPicker() => Switch(ToMap(map.FirstView, 0, MyLevel));
 
-        // Opens a region's trail, at the level to play next if that is in it.
+        // Opens a region's levels, at the level to play next if that is in it.
         public void ShowRegion(int region) =>
-            Switch(ToMap(LevelMap.View.Trail, region, map.RegionOf(MyLevel) == region ? MyLevel : -1));
+            Switch(ToMap(LevelMap.View.Levels, region, map.RegionOf(MyLevel) == region ? MyLevel : -1));
 
         // The level to play next, where the map's pin stands.
         int MyLevel => MustUnlock ? Progress.ContinueLevel(catalog.Count) : Progress.ContinueLevel(catalog.Count, IsOpen);
-
-        // Goes to the level to play next on its trail; starts it when it is in view already.
-        void ShowMyLevel()
-        {
-            int level = MyLevel, region = map.RegionOf(level);
-            if (map.CurrentView != LevelMap.View.Trail || map.CurrentRegion != region) ShowRegion(region);
-            else if (map.IsInView(level)) StartLevel(level);
-            else Switch(map.ScrollTo(level));
-        }
 
         // Continue: the level Progress.ContinueLevel picks among the playable ones, or the unlock screen when locked
         // with every free level solved (then the first unsolved level after them, once unlocked).
@@ -248,7 +233,7 @@ namespace BlocksEscape
             yield return Pop(show, true);
         }
 
-        // The farm map at one of its steps: opens it, or zooms there when it already shows. The trail starts at a level, or
+        // The farm map at one of its steps: opens it, or zooms there when it already shows. The list starts at a level, or
         // where it was last with -1.
         IEnumerator ToMap(LevelMap.View view, int region, int level)
         {
@@ -263,11 +248,10 @@ namespace BlocksEscape
             {
                 var hide = MainMenu(false);
                 hide.Add(_sign);
-                hide.Add(_back);
                 hide.AddRange(Planks(_unlockPage, false));
                 _movedScenery.Clear();
                 foreach (var prop in FindObjectsByType<ScreenAnchor>())
-                    if (prop.AvoidsBoard && prop != title && prop != _sign && prop.ViewportPoint.y < mapSceneryBelow && !hide.Contains(prop)) _movedScenery.Add(prop);
+                    if (prop.AvoidsBoard && prop != title && prop != _sign && prop.ViewportPoint.y > mapHeights.x && prop.ViewportPoint.y < mapHeights.y && !hide.Contains(prop)) _movedScenery.Add(prop);
                 hide.AddRange(_movedScenery);
                 // Coming straight from a level, its pen comes down as on the way to the menu.
                 yield return Together(Pop(hide, false), Wait(TakeDownBoard()));
@@ -278,8 +262,9 @@ namespace BlocksEscape
                 }
                 levelSign.Caption = caption;
                 map.Refresh(MyLevel);
-                _back.ViewportPoint = mapBackPlace;
-                yield return Together(Pop(new List<ScreenAnchor> { _sign, _back, map.MyLevelProp }, true), map.Open(view, region, level));
+                var show = new List<ScreenAnchor> { _sign };
+                if (!_back.gameObject.activeSelf) show.Add(_back);
+                yield return Together(Pop(show, true), map.Open(view, region, level));
             }
         }
 
@@ -293,12 +278,11 @@ namespace BlocksEscape
             _sign.Pop = 1f;
         }
 
-        // Puts the map away with its buttons, then brings the scenery back.
+        // Puts the map away, then brings the scenery back.
         IEnumerator LeaveMap()
         {
-            if (!map.MyLevelProp.gameObject.activeSelf) yield break;
-            yield return Together(Pop(new List<ScreenAnchor> { map.MyLevelProp, _back }, false), map.Close());
-            _back.ViewportPoint = _backPlace;
+            if (!map.IsShown) yield break;
+            yield return map.Close();
             // While the next screen pops in; nothing waits for it.
             if (_movedScenery.Count > 0) StartCoroutine(Pop(new List<ScreenAnchor>(_movedScenery), true));
             _movedScenery.Clear();
@@ -417,9 +401,8 @@ namespace BlocksEscape
         {
             if (_buyButton == null || catalog == null) return;
             int free = Mathf.Min(catalog.Count, map.FreeLevels);
-            int fields = (catalog.Count - free + LevelMap.LevelsPerField - 1) / LevelMap.LevelsPerField;
             SetLabel(_unlockMessage, TwoLines($"{(catalog.Count - free).ToString("N0", CultureInfo.InvariantCulture)} MORE LEVELS",
-                fields == 1 ? "1 NEW FIELD" : $"{fields} NEW FIELDS"));
+                map.RegionCount > 1 ? $"IN {map.RegionCount} PLACES" : null));
             string price = Entitlements.Price;
             SetLabel(_buyButton,
                 Entitlements.IsUnlocked ? "UNLOCKED!" :

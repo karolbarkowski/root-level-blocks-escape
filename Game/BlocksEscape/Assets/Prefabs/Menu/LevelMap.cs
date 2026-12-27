@@ -6,75 +6,54 @@ using UnityEngine.InputSystem;
 
 namespace BlocksEscape
 {
-    // The level picker: a farm map in two steps, both on the game's own meadow. The countryside shows the regions as places
-    // joined by a path, each with only its number of solved levels. Tapping one opens its trail (LevelTrail): stepping stones
-    // winding up the meadow, which scrolls between a hedge below the sign and one above the buttons. Every thirty levels grow a field (soil, sprouts, growing) that is ripe with an
-    // animal in it once all are solved. The cow pin marks the level to play next.
+    // The level picker in two steps, both in the middle of the screen between the sign and the back arrow, on the game's own
+    // meadow. The countryside shows the regions as places joined by a path, each with only its number of solved levels.
+    // Tapping one opens its levels: stepping stones in groups of ten, each group on its own patch of sand, in a list that
+    // scrolls. An animal sits on a patch once all its levels are solved. The bar on the right shows how far each group is
+    // and scrolls anywhere at once. The cow pin marks the level to play next.
     //
     // The map follows the number of levels: ten regions of Levels Per Region at most, bigger ones only when they don't fit.
     // With a single region the countryside is skipped.
     //
-    // GameFlow decides when it shows and where a tap leads (a locked region or level opens the unlock screen); this draws it,
+    // GameFlow decides when it shows and where a tap leads (a locked level opens the unlock screen); this draws it,
     // animates it, scrolls it and reports taps. Everything is one mesh with one material, numbers included, drawn under the
     // trees and the sign and rebuilt only while something moves. Positions are in units: the screen is 393 wide (wider
     // screens leave room at the sides), x to the right and y down from the top left corner of that strip.
     [DisallowMultipleComponent]
     public sealed class LevelMap : MonoBehaviour
     {
-        public enum View { Countryside, Trail }
-
-        readonly struct RegionLook
-        {
-            public readonly string name, evenCrop, oddCrop;
-            public readonly string[] small, large; // decorations along the trail, and beside its fields
-
-            public RegionLook(string name, string evenCrop, string oddCrop, string small, string large)
-            {
-                this.name = name; this.evenCrop = evenCrop; this.oddCrop = oddCrop;
-                this.small = small.Split(' '); this.large = large.Split(' ');
-            }
-        }
+        public enum View { Countryside, Levels }
 
         // In the order of the places farm_land.py draws.
-        static readonly RegionLook[] Regions =
-        {
-            new("MEADOW", "wheat", "sunflower", "flowers1 bush2 flowers2 tree flowers3", "bush1 tree bush2"),
-            new("ORCHARD", "carrot", "cabbage", "fruit flowers1 fruit crate", "fruit tree"),
-            new("POND", "cabbage", "sunflower", "pond bush2 rocks pine flowers1", "pines pond"),
-            new("BARNYARD", "corn", "pumpkin", "bale crate flowers3 tree", "barn bales"),
-            new("HAYLOFT", "wheat", "corn", "bale wheat bale flowers1", "bales barn"),
-            new("HILLTOP", "carrot", "pumpkin", "rocks flowers1 pine rocks", "mill tree"),
-            new("GARDEN", "sunflower", "cabbage", "bush1 cabbages bush2 flowers2 bush3", "bush3 bush1"),
-            new("WOODLAND", "pumpkin", "carrot", "pine rocks pine tree", "pines"),
-            new("MARKET", "cabbage", "corn", "crate pumpkins cabbages flowers3", "stall"),
-            new("HARVEST", "pumpkin", "wheat", "pumpkins wheat bale flowers3", "barn bales"),
-        };
+        static readonly string[] Regions =
+            { "MEADOW", "ORCHARD", "POND", "BARNYARD", "HAYLOFT", "HILLTOP", "GARDEN", "WOODLAND", "MARKET", "HARVEST" };
 
         [SerializeField] MapArt art;
         [SerializeField] Camera viewCamera;
-        [SerializeField] WorldButton myLevelButton;
 
         [Header("Size")]
-        [Tooltip("Levels on a region's trail, in thirties; more than ten regions can hold makes them longer.")]
-        [SerializeField, Min(30)] int levelsPerRegion = 300;
+        [Tooltip("Levels in a region, in tens; more than ten regions can hold makes them longer.")]
+        [SerializeField, Min(10)] int levelsPerRegion = 300;
         [Tooltip("Levels at the start of every region that can be played without the unlock.")]
         [SerializeField, Min(1)] int freeLevelsPerRegion = 30;
 
         [Header("Movement")]
         [SerializeField, Min(0.05f)] float zoomTime = 0.42f;
-        [Tooltip("How quickly a flicked trail comes to rest; higher is sooner.")]
+        [Tooltip("How quickly a flicked list comes to rest; higher is sooner.")]
         [SerializeField, Range(0.5f, 10f)] float scrollFriction = 2.6f;
 
         public event Action<int> RegionPicked;
         public event Action<int> LevelPicked;  // catalog index
-        public event Action MyLevelPicked;
 
-        public const int LevelsPerField = LevelTrail.PerField;
+        const int PerRow = 5, PerGroup = 10;
         const int MostRegions = 10;
         const float Width = 393f, Distance = 2f, DragStart = 9f; // units a finger moves before it drags
-        const int MeshOrder = -42, PinOrder = -41, HedgeOrder = -40; // under the trees and the sign
+        const int MeshOrder = -42, PinOrder = -41; // under the trees and the sign
         const float LabelsOut = 0.12f, LabelsIn = 0.22f, BadgeHeight = 31f, PlaceDelay = 0.045f;
-        const float PixelsToUnits = 0.364f, StoneSize = 0.94f, PathWidth = 40f;
+        const float PixelsToUnits = 0.364f, StoneSize = 0.98f;
+        // The list, in units: a patch per group, its rows of stones, and the bar beside it.
+        const float PatchLeft = 16f, PatchWidth = 322f, PatchHeight = 138f, PatchPitch = 162f, RowPitch = 60f, FirstRow = 46f, ListPad = 9f;
+        const float BarX = 366f, BarWidth = 12f, BarReach = 20f;
         const float DigitCap = 44f, DigitPad = 7f; // of farm_digits.py
         static readonly string[] Animals = { "cow", "pig", "chicken", "sheep", "horse", "cat", "dog" };
 
@@ -84,6 +63,7 @@ namespace BlocksEscape
             public Box(float x, float y, float w, float h, float a = 1f) { this.x = x; this.y = y; this.w = w; this.h = h; this.a = a; }
             public Vector2 Center => new(x + w * 0.5f, y + h * 0.5f);
             public bool Contains(Vector2 p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+            public Box Faded(float by) => new(x, y, w, h, a * by);
             public Box Grown(float by) => new(x - by, y - by, w + 2f * by, h + 2f * by, a);
             public Box Scaled(float s, Vector2 about) => new(about.x + (x - about.x) * s, about.y + (y - about.y) * s, w * s, h * s, a);
             public static Box Lerp(Box p, Box q, float t) => new(Mathf.Lerp(p.x, q.x, t), Mathf.Lerp(p.y, q.y, t), Mathf.Lerp(p.w, q.w, t), Mathf.Lerp(p.h, q.h, t), Mathf.Lerp(p.a, q.a, t));
@@ -96,32 +76,25 @@ namespace BlocksEscape
         int _region;
 
         Transform _root, _pin;
-        Mesh _mesh, _hedgeMesh;
-        Material _meadow; // the backdrop's own copy
-        MapArt.Picture _solid, _lock, _path, _stone, _stoneDone, _stoneNow, _gate;
-        MapArt.Picture[] _places, _paths, _pets, _digits, _hedges;
-        MapArt.Picture[] _crops;      // of the trail shown: odd field * 4 + growth
-        LevelTrail[] _trails;         // built when first opened
+        Mesh _mesh;
+        MapArt.Picture _solid, _lock, _stone, _stoneDone, _stoneNow;
+        MapArt.Picture[] _places, _paths, _pets, _digits;
 
         // Boxes per region's place and path to the next: where they are, where a zoom started and where it goes.
         Box[] _now, _from, _to;
-        int[] _solved, _seenGrowth;   // per field of thirty levels; the growth its player last saw
-        float _height, _top, _bottom; // units: the screen, and the part of it between the sign and the buttons
+        int[] _solved; // per group
+        float _height, _top, _bottom; // units: the screen, and the part of it between the sign and the back arrow
         float _unitWidth;             // units across the whole screen
         Vector2 _framedFor;
         float _clipTop = float.MinValue, _clipBottom = float.MaxValue; // what is drawn is cut off beyond these
-        float _hedgeDrawn = -2f;      // the _appear its mesh shows
 
         float _labelScale = 1f, _reveal = 1f;
-        float _appear = 10f;          // seconds since the trail started to appear; below 0 it goes away, gone at -1
-        int _wakingField = -1;        // its animal is moving in
-        float _wakingTime;
+        float _appear = 10f;          // seconds since the list started to appear; below 0 it goes away, gone at -1
         Vector2 _pinAt;
         float _pinSize;
 
-        float _scroll, _speed, _ground; // units up the trail, units a second, and how far the grass has moved
-        float _still;                 // the grass fades back to where it was, 0 to 1
-        bool _pressing, _dragging;
+        float _scroll, _speed; // units down the list, units a second
+        bool _pressing, _dragging, _onBar;
         int _pressed = -1;
         Vector2 _pressedAt, _lastAt;
 
@@ -146,35 +119,25 @@ namespace BlocksEscape
         public int RegionCount => _regions;
         public View CurrentView => _view;
         public int CurrentRegion => _region;
-        public float Scroll => _scroll;
-        public View FirstView => _regions > 1 ? View.Countryside : View.Trail;
+        public bool IsShown => _shown;
+        public View FirstView => _regions > 1 ? View.Countryside : View.Levels;
         public int RegionOf(int level) => Mathf.Clamp(level / _perRegion, 0, _regions - 1);
         public bool IsLevelLocked(int level) => !Entitlements.IsUnlocked && level - RegionOf(level) * _perRegion >= freeLevelsPerRegion;
 
         // The sign's words for a step of the map.
-        public string Caption(View view, int region) => view == View.Trail && _regions > 1 ? Regions[region].name : "PICK LEVEL";
+        public string Caption(View view, int region) => view == View.Levels && _regions > 1 ? Regions[region] : "PICK LEVEL";
 
-        public ScreenAnchor MyLevelProp => myLevelButton.GetComponent<ScreenAnchor>();
-
-        int FieldsPerRegion => _perRegion / LevelsPerField;
+        int GroupsPerRegion => _perRegion / PerGroup;
         int LevelsInRegion(int region) => Mathf.Clamp(_levels - region * _perRegion, 0, _perRegion);
-        int LevelsInField(int field) => Mathf.Clamp(_levels - field * LevelsPerField, 0, LevelsPerField);
-
-        // How far a field has grown: 0 soil, 1 sprouts, 2 growing, 3 ripe.
-        int Growth(int field) => _solved[field] == 0 ? 0 : _solved[field] >= LevelsInField(field) ? 3 : _solved[field] * 2 < LevelsInField(field) ? 1 : 2;
-
-        // Finished since its player last saw it: its animal is still to move in.
-        bool IsFresh(int field) => _seenGrowth != null && _seenGrowth[field] < 3 && Growth(field) == 3;
+        int LevelsInGroup(int group) => Mathf.Clamp(_levels - group * PerGroup, 0, PerGroup);
 
         // Prepares the map for this many levels and hides it; GameFlow calls it from Awake.
         public void Setup(int levelCount)
         {
             _levels = Mathf.Max(1, levelCount);
-            int thirties = Mathf.Max(levelsPerRegion / LevelsPerField, Mathf.CeilToInt(_levels / (float)(MostRegions * LevelsPerField)));
-            _perRegion = thirties * LevelsPerField;
+            _perRegion = PerGroup * Mathf.Max(levelsPerRegion / PerGroup, Mathf.CeilToInt(_levels / (float)(MostRegions * PerGroup)));
             _regions = (_levels + _perRegion - 1) / _perRegion;
             if (!_built) Build();
-            MyLevelProp.gameObject.SetActive(false);
             _root.gameObject.SetActive(false);
             if (isActiveAndEnabled) StartCoroutine(WarmUp());
         }
@@ -187,12 +150,9 @@ namespace BlocksEscape
             AddQuad(0f, 0f, 1f, 1f, _stone.uv, new Color32(255, 255, 255, 2));
             Upload(_mesh);
             _root.gameObject.SetActive(true);
-            SetMeadow(0.004f);
-            if (_regions == 1) TrailOf(0);
             yield return null;
             yield return null;
             if (_shown) yield break;
-            SetMeadow(0f);
             _root.gameObject.SetActive(false);
         }
 
@@ -200,32 +160,24 @@ namespace BlocksEscape
         {
             _built = true;
             if (viewCamera == null) viewCamera = Camera.main;
-            myLevelButton.Clicked.AddListener(() => MyLevelPicked?.Invoke());
 
-            _solid = art.Find("solid"); _lock = art.Find("lock"); _path = art.Find("trail"); _gate = art.Find("gate");
+            _solid = art.Find("solid"); _lock = art.Find("lock");
             _stone = art.Find("stone"); _stoneDone = art.Find("stone_done"); _stoneNow = art.Find("stone_now");
             _pets = Array.ConvertAll(Animals, a => art.Find("animal_" + a));
             _digits = new MapArt.Picture[11];
             for (int i = 0; i < 10; i++) _digits[i] = art.Find("digit_" + i);
             _digits[10] = art.Find("digit_dash");
-            _hedges = new[] { art.Find("hedge1"), art.Find("hedge2"), art.Find("hedge4"), art.Find("hedge3") };
             _places = new MapArt.Picture[_regions];
             _paths = new MapArt.Picture[_regions - 1];
             for (int r = 0; r < _regions; r++) _places[r] = art.Find($"place{r + 1}");
             for (int i = 0; i < _paths.Length; i++) _paths[i] = art.Find($"path{i + 1}");
-            _trails = new LevelTrail[_regions];
-            _crops = new MapArt.Picture[8];
             _now = new Box[_regions + _paths.Length]; _from = new Box[_now.Length]; _to = new Box[_now.Length];
-            _solved = new int[(_levels + LevelsPerField - 1) / LevelsPerField]; _seenGrowth = null;
+            _solved = new int[(_levels + PerGroup - 1) / PerGroup];
 
             _root = new GameObject("Map").transform;
             _root.SetParent(viewCamera.transform, false);
             _mesh = NewMesh("Map");
             AddRenderer(_root.gameObject, _mesh, MeshOrder);
-            var hedges = new GameObject("Hedges");
-            hedges.transform.SetParent(_root, false);
-            _hedgeMesh = NewMesh("Hedges");
-            AddRenderer(hedges, _hedgeMesh, HedgeOrder);
             _pin = new GameObject("Pin").transform;
             _pin.SetParent(_root, false);
             var pinMesh = NewMesh("Pin");
@@ -236,13 +188,6 @@ namespace BlocksEscape
             Add(drop, new Box(-22f, -h, 44f, h), Color.white);
             Add(_pets[0], new Box(-face * 0.5f, -h + 22f - face * _pets[0].HeightPerWidth * 0.5f, face, face * _pets[0].HeightPerWidth), Color.white);
             Upload(pinMesh);
-
-            var backdrop = viewCamera.transform.Find("Backdrop");
-            if (backdrop == null || art.ground == null) return;
-            _meadow = backdrop.GetComponent<Renderer>().material;
-            var picture = _meadow.mainTexture;
-            _meadow.SetTexture("_PlainMap", art.ground);
-            _meadow.SetFloat("_Tall", picture.height / (float)picture.width * art.ground.width / art.ground.height);
         }
 
         static Mesh NewMesh(string name)
@@ -265,27 +210,8 @@ namespace BlocksEscape
         void OnDestroy()
         {
             if (_mesh != null) Destroy(_mesh);
-            if (_hedgeMesh != null) Destroy(_hedgeMesh);
             if (_pin != null) Destroy(_pin.GetComponent<MeshFilter>().sharedMesh);
-            if (_meadow != null) Destroy(_meadow);
         }
-
-        // The meadow with its flowers (0) or the plain one that scrolls (1).
-        void SetMeadow(float plain)
-        {
-            if (_meadow == null) return;
-            _meadow.SetFloat("_Plain", plain);
-            SetGround();
-        }
-
-        LevelTrail TrailOf(int region)
-        {
-            MapArt.Picture[] Pictures(string[] names) => Array.ConvertAll(names, n => art.Find("deco_" + n));
-            var look = Regions[region];
-            return _trails[region] ??= new LevelTrail(region + 1, LevelsInRegion(region), Pictures(look.small), Pictures(look.large));
-        }
-
-        LevelTrail Trail => _trails[_region];
 
         // ---------------------------------------------------------------- layout
 
@@ -301,14 +227,13 @@ namespace BlocksEscape
             _unitWidth = _height * aspect;
             var safe = Screen.safeArea;
             float perPixel = _height / screen.y, safeTop = (screen.y - safe.yMax) * perPixel, safeHeight = safe.height * perPixel;
-            _top = safeTop + safeHeight * 0.2f;          // below the sign
-            _bottom = safeTop + safeHeight * 0.905f;     // above the bottom buttons
+            _top = safeTop + safeHeight * 0.215f;        // below the sign
+            _bottom = safeTop + safeHeight * 0.775f;     // above the back arrow
             float unit = 2f * Distance * Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) / _height;
             _root.localPosition = new Vector3(-Width * 0.5f * unit, _height * 0.5f * unit, Distance);
             _root.localRotation = Quaternion.identity;
             _root.localScale = Vector3.one * unit;
             _framedFor = screen;
-            _hedgeDrawn = -2f;
         }
 
         Vector2 ToUnits(Vector2 pixel) =>
@@ -322,7 +247,7 @@ namespace BlocksEscape
         {
             float top = float.MaxValue, bottom = 0f;
             foreach (var place in _places) { top = Mathf.Min(top, place.frame.yMin); bottom = Mathf.Max(bottom, place.frame.yMax); }
-            float start = _top - 10f, room = _bottom + 4f - start, scale = Mathf.Min(1f, room / (bottom - top)), y = start + (room - (bottom - top) * scale) * 0.5f;
+            float start = _top, room = _bottom - start, scale = Mathf.Min(1f, room / (bottom - top)), y = start + (room - (bottom - top) * scale) * 0.5f;
             var f = picture.frame;
             return new Box(Width * 0.5f + (f.x - Width * 0.5f) * scale, y + (f.y - top) * scale, f.width * scale, f.height * scale);
         }
@@ -337,7 +262,7 @@ namespace BlocksEscape
             return new Box(front.x - w * 0.5f, front.y - BadgeHeight * 0.7f, w, BadgeHeight);
         }
 
-        // Fills _to with where the places and paths belong at the current step. On the trail they have slid away as if the
+        // Fills _to with where the places and paths belong at the current step. With the levels they have slid away as if the
         // camera zoomed into the region's place.
         void Arrange()
         {
@@ -354,46 +279,36 @@ namespace BlocksEscape
             for (int i = 0; i < _paths.Length; i++) _to[PathAt(i)] = Where(_paths[i]);
         }
 
-        // ---------------------------------------------------------------- the trail's scrolling
+        // ---------------------------------------------------------------- the list
 
-        // The trail shows between these lines, which run through the hedges; they reach HedgeHalf further in.
-        float TopLine => _top + 4f;
-        float BottomLine => _bottom - 2f;
-        const float HedgeHalf = 22f;
+        int GroupsHere => (LevelsInRegion(_region) + PerGroup - 1) / PerGroup;
+        float ListHeight => GroupsHere * PatchPitch - (PatchPitch - PatchHeight) + 2f * ListPad;
+        float MostScroll => Mathf.Max(0f, ListHeight - (_bottom - _top));
 
-        float Baseline => BottomLine - 52f; // where the first row lies with nothing scrolled
-        float MostScroll => Mathf.Max(0f, Trail.Height - (Baseline - TopLine - HedgeHalf + 6f));
+        // Where a group's patch lies now; the group counts from the region's first.
+        Box PatchOf(int group) => new(PatchLeft, _top + ListPad + group * PatchPitch - _scroll, PatchWidth, PatchHeight);
 
-        Vector2 OnScreen(Vector2 trail) => new(trail.x, Baseline - trail.y + _scroll);
-
-        // The scroll that puts a level a little below the middle, so more of what comes next shows.
-        float ScrollFor(int level) => Mathf.Clamp(Trail.RowY(LevelTrail.RowOf(level)) - (Baseline - _top) * 0.42f, 0f, MostScroll);
-
-        void MoveTo(float scroll)
+        // Where a level's stone stands now; the level counts from the region's first.
+        Vector2 StoneAt(int level)
         {
-            _ground += scroll - _scroll; // the grass goes along
-            _scroll = scroll;
+            var patch = PatchOf(level / PerGroup);
+            int i = level % PerGroup;
+            return new Vector2(patch.x + 6f + (i % PerRow + 0.5f) * (patch.w - 12f) / PerRow, patch.y + FirstRow + i / PerRow * RowPitch);
         }
 
-        // Whether a level can be seen and tapped where the trail is now.
-        public bool IsInView(int level)
-        {
-            if (_view != View.Trail || RegionOf(level) != _region) return false;
-            float y = OnScreen(Trail.LevelAt(level - _region * _perRegion)).y;
-            return y > TopLine + HedgeHalf + 14f && y < BottomLine - HedgeHalf;
-        }
+        // The scroll that puts a level's group in the middle.
+        float ScrollFor(int level) => Mathf.Clamp(ListPad + (level / PerGroup) * PatchPitch + PatchHeight * 0.5f - (_bottom - _top) * 0.5f, 0f, MostScroll);
 
-        public IEnumerator ScrollTo(int level)
+        // The bar runs along the whole list; a height on it, 0 to 1, is that share of the way down.
+        Box Bar => new(BarX - BarWidth * 0.5f, _top + ListPad, BarWidth, _bottom - _top - 2f * ListPad);
+        bool HasBar => MostScroll > PatchPitch;
+
+        // Scrolls so that the point of the list under a finger on the bar is in the middle.
+        void ScrollToBar(float y)
         {
+            var bar = Bar;
             _speed = 0f;
-            float from = _scroll, to = ScrollFor(level - _region * _perRegion), time = Mathf.Lerp(0.35f, 0.8f, Mathf.Abs(to - from) / 3000f);
-            for (float t = 0f; t < time; t += Time.deltaTime)
-            {
-                MoveTo(Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / time)));
-                Draw();
-                yield return null;
-            }
-            MoveTo(to);
+            _scroll = Mathf.Clamp(Mathf.Clamp01((y - bar.y) / bar.h) * ListHeight - (_bottom - _top) * 0.5f, 0f, MostScroll);
             Draw();
         }
 
@@ -403,18 +318,11 @@ namespace BlocksEscape
         public void Refresh(int currentLevel)
         {
             _current = Mathf.Clamp(currentLevel, 0, _levels - 1);
-            for (int f = 0; f < _solved.Length; f++)
+            for (int g = 0; g < _solved.Length; g++)
             {
-                _solved[f] = 0;
-                for (int i = 0; i < LevelsInField(f); i++) if (Progress.IsSolved(f * LevelsPerField + i)) _solved[f]++;
+                _solved[g] = 0;
+                for (int i = 0; i < LevelsInGroup(g); i++) if (Progress.IsSolved(g * PerGroup + i)) _solved[g]++;
             }
-            if (_seenGrowth == null)
-            {
-                _seenGrowth = new int[_solved.Length];
-                for (int f = 0; f < _solved.Length; f++) _seenGrowth[f] = Growth(f);
-            }
-            for (int f = 0; f < _solved.Length; f++) if (!IsFresh(f)) _seenGrowth[f] = Growth(f);
-            myLevelButton.GetComponent<WorldLabel>().Text = $"MY LEVEL {_current + 1}";
             if (_shown) { Arrange(); Settle(); }
         }
 
@@ -424,22 +332,15 @@ namespace BlocksEscape
             Draw();
         }
 
-        // Level -1 keeps the place on the trail when the region is the same.
+        // Level -1 keeps the place in the list when the region is the same.
         void SetView(View view, int region, int level)
         {
-            bool same = _region == region && _trails[region] != null;
+            bool same = _region == region;
             _view = view;
             _region = Mathf.Clamp(region, 0, _regions - 1);
-            _speed = 0f; _pressed = -1; _pressing = _dragging = false; _wakingField = -1;
-            if (view != View.Trail) return;
-            TrailOf(_region);
-            var look = Regions[_region];
-            for (int g = 0; g < 4; g++)
-            {
-                _crops[g] = art.Find(g == 0 ? "field_soil0" : $"field_{look.evenCrop}{g}");
-                _crops[4 + g] = art.Find(g == 0 ? "field_soil0" : $"field_{look.oddCrop}{g}");
-            }
-            if (level >= 0) _scroll = ScrollFor(level - _region * _perRegion); // the grass stays where it is
+            _speed = 0f; _pressed = -1; _pressing = _dragging = _onBar = false;
+            if (view != View.Levels) return;
+            if (level >= 0) _scroll = ScrollFor(level - _region * _perRegion);
             else _scroll = same ? Mathf.Clamp(_scroll, 0f, MostScroll) : 0f;
         }
 
@@ -447,7 +348,6 @@ namespace BlocksEscape
         public IEnumerator Open(View view, int region, int level)
         {
             Measure();
-            _ground = 0f;
             SetView(view, region, level);
             _root.gameObject.SetActive(true);
             _shown = true;
@@ -458,12 +358,10 @@ namespace BlocksEscape
             {
                 _reveal = _appear = t;
                 _labelScale = Ease.OutBack(Mathf.Clamp01((t - (view == View.Countryside ? 0.6f : 0.35f)) / LabelsIn));
-                SetMeadow(Mathf.Clamp01(t / 0.3f));
                 Settle();
                 yield return null;
             }
             _reveal = _appear = 10f; _labelScale = 1f;
-            SetMeadow(1f);
             Settle();
         }
 
@@ -475,20 +373,17 @@ namespace BlocksEscape
                 float k = t / 0.2f;
                 _reveal = -1f - k; _appear = -k;
                 _labelScale = 1f - Mathf.Clamp01(k * 2f);
-                SetMeadow(1f - k);
                 Draw();
                 yield return null;
             }
             _shown = false;
-            _ground = 0f;
-            SetMeadow(0f);
             _root.gameObject.SetActive(false);
         }
 
         // Zooms from the step shown to the other.
         public IEnumerator ZoomTo(View view, int region, int level)
         {
-            bool leaving = _view == View.Trail && view != View.Trail;
+            bool leaving = _view == View.Levels && view != View.Levels;
             for (float t = 0f; t < LabelsOut; t += Time.deltaTime)
             {
                 _labelScale = 1f - t / LabelsOut;
@@ -500,20 +395,17 @@ namespace BlocksEscape
             Array.Copy(_now, _from, _now.Length);
             SetView(view, region, level);
             Arrange();
-            yield return null; // a first look at a trail lays it out: the movement starts after it
-            float whole = view == View.Trail ? zoomTime * 0.4f + 0.7f : zoomTime + 0.1f;
+            float whole = view == View.Levels ? zoomTime * 0.4f + 0.7f : zoomTime + 0.1f;
             for (float t = 0f; t < whole; t += Time.deltaTime)
             {
                 float e = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / zoomTime));
                 for (int i = 0; i < _now.Length; i++) _now[i] = Box.Lerp(_from[i], _to[i], e);
                 _labelScale = Ease.OutBack(Mathf.Clamp01((t - zoomTime + LabelsIn - 0.1f) / LabelsIn));
-                if (view == View.Trail) _appear = Mathf.Max(0f, t - zoomTime * 0.4f);
-                _still = leaving ? e : 0f;
+                if (view == View.Levels) _appear = Mathf.Max(0f, t - zoomTime * 0.4f);
                 Draw();
                 yield return null;
             }
             _labelScale = 1f; _appear = 10f;
-            if (leaving) _ground = _still = 0f;
             Settle();
         }
 
@@ -522,22 +414,20 @@ namespace BlocksEscape
         void Draw()
         {
             Clear();
-            bool trail = _view == View.Trail;
-            if (trail) // under the places while they fade
+            bool list = _view == View.Levels;
+            if (list) // under the places while they fade
             {
-                _clipTop = TopLine; _clipBottom = BottomLine;
-                DrawTrail();
+                _clipTop = _top; _clipBottom = _bottom;
+                DrawList();
                 _clipTop = float.MinValue; _clipBottom = float.MaxValue;
             }
             DrawPlaces();
             Upload(_mesh);
-            DrawHedges(trail ? _appear : -1f);
-            SetGround();
             _pinSize = 0f;
             if (_shown && !IsLevelLocked(_current))
             {
                 int region = RegionOf(_current);
-                if (!trail)
+                if (!list)
                 {
                     var at = _to[PlaceAt(region)];
                     _pinAt = new Vector2(at.x + at.w * 0.8f, Mathf.Max(at.y + at.h * 0.42f, _top + 52f)); // clear of the sign
@@ -545,47 +435,14 @@ namespace BlocksEscape
                 }
                 else if (region == _region)
                 {
-                    _pinAt = OnScreen(Trail.LevelAt(_current - _region * _perRegion)) + new Vector2(0f, -15f);
-                    // Slips away before its head would show above the hedge, and behind the lower one.
-                    _pinSize = 0.95f * Mathf.Clamp01((_pinAt.y - TopLine - HedgeHalf - 6f) / 26f) * Mathf.Clamp01((BottomLine - _pinAt.y) / 12f);
+                    _pinAt = StoneAt(_current - _region * _perRegion) + new Vector2(0f, -17f);
+                    // Slips away before its head would stick out at the top, and at the bottom with its stone.
+                    _pinSize = 0.8f * Mathf.Clamp01((_pinAt.y - _top - 22f) / 22f) * Mathf.Clamp01((_bottom - _pinAt.y) / 12f);
                 }
             }
             bool pin = _pinSize > 0f && _labelScale > 0.01f && _pinAt.y > -10f && _pinAt.y < _height + 60f;
             if (_pin.gameObject.activeSelf != pin) _pin.gameObject.SetActive(pin);
             PlacePin();
-        }
-
-        void SetGround()
-        {
-            if (_meadow == null) return;
-            _meadow.SetFloat("_Scroll", _ground / _height);
-            _meadow.SetFloat("_Still", _still);
-            _meadow.SetVector("_Band", new Vector4(1f - BottomLine / _height, 1f - TopLine / _height));
-        }
-
-        // A row of bushes across the screen at each end of the trail, which it slides behind.
-        void DrawHedges(float appear)
-        {
-            if (appear == _hedgeDrawn) return;
-            _hedgeDrawn = appear;
-            Clear();
-            const float Spacing = 35f;
-            float side = (_unitWidth - Width) * 0.5f;
-            int first = Mathf.FloorToInt(-side / Spacing) - 1, last = Mathf.CeilToInt((Width + side) / Spacing) + 1;
-            for (int pass = 0; pass < 4 && appear > -1f; pass++) // the ones with flowers in front of the others
-            {
-                int row = pass / 2;
-                for (int i = first; i <= last; i++)
-                {
-                    int k = (i * 7 + row * 3) & 7; // mostly plain ones
-                    if ((k == 1 || k == 4) != (pass % 2 == 1)) continue;
-                    float x = (i + (row == 0 ? 0.2f : 0.6f)) * Spacing, far = Mathf.Abs(x - Width * 0.5f) / _unitWidth;
-                    float pop = appear < 0f ? 1f - Ease.InBack(Mathf.Clamp01(-appear)) : Ease.OutBack(Mathf.Clamp01((appear - far * 0.3f) / 0.25f));
-                    var bush = _hedges[k == 1 ? 1 : k == 4 ? 3 : k % 2 == 0 ? 0 : 2];
-                    AddStanding(bush, new Vector2(x, (row == 0 ? TopLine : BottomLine) + 9f + (i & 1) * 3f), Mathf.Max(0f, pop) * (0.98f + 0.08f * (i * 5 & 3) / 3f), Color.white);
-                }
-            }
-            Upload(_hedgeMesh);
         }
 
         // Places and paths appear one after the other, the path running from each place to the next.
@@ -616,7 +473,7 @@ namespace BlocksEscape
         int SolvedIn(int region)
         {
             int solved = 0;
-            for (int f = region * FieldsPerRegion; f < (region + 1) * FieldsPerRegion && f < _solved.Length; f++) solved += _solved[f];
+            for (int g = region * GroupsPerRegion; g < (region + 1) * GroupsPerRegion && g < _solved.Length; g++) solved += _solved[g];
             return solved;
         }
 
@@ -648,8 +505,8 @@ namespace BlocksEscape
             Pill(new Box(box.x + 9f, box.y + 4.4f, box.w - 18f, 3.2f), shine);
         }
 
-        // How far a row of the trail has popped up: from the middle of the screen outwards.
-        float RowPop(float y)
+        // How far something in the list has popped up: from the middle of the screen outwards.
+        float ListPop(float y)
         {
             if (_appear >= 10f) return 1f;
             if (_appear < 0f) return Mathf.Clamp01(1f - Ease.InBack(Mathf.Clamp01(-_appear)));
@@ -657,107 +514,79 @@ namespace BlocksEscape
             return Ease.OutBack(Mathf.Clamp01((_appear - far * 0.5f) / 0.3f));
         }
 
-        void DrawTrail()
+        void DrawList()
         {
             if (_appear <= -1f) return;
-            var trail = Trail;
-            float low = _scroll - (_height - Baseline) - 90f, high = Baseline + _scroll + 110f; // heights in view, with room for what stands there
-            int first = trail.RowBelow(low), last = first;
-            while (last < trail.Rows - 1 && trail.RowY(last) < high) last++;
-            int start = _region * _perRegion;
-
-            // The path, a ribbon along its points.
-            float alpha = _appear < 0f ? 1f + _appear : Mathf.Clamp01(_appear / 0.25f);
-            int p0 = Mathf.Max(0, first * LevelTrail.PerRow - 1) * LevelTrail.PathSteps, p1 = Mathf.Min(trail.Path.Length - 1, (last + 1) * LevelTrail.PerRow * LevelTrail.PathSteps);
-            DrawPath(trail.Path, p0, p1, alpha);
-
-            for (int row = last; row >= first; row--)
+            int first = Mathf.Max(0, Mathf.FloorToInt((_scroll - ListPad - PatchHeight) / PatchPitch)), start = _region * _perRegion;
+            for (int g = first; g < GroupsHere && PatchOf(g).y < _bottom + 20f; g++)
             {
-                foreach (var d in trail.Decorations[row])
-                {
-                    var at = OnScreen(d.at);
-                    AddStanding(d.picture, at, d.size * RowPop(at.y), Color.white);
-                }
-            }
-            for (int f = Mathf.Min(last / (LevelTrail.PerField / LevelTrail.PerRow), trail.Fields - 1); f >= 0 && trail.FieldAt(f).y > low; f--) DrawField(f, OnScreen(trail.FieldAt(f)));
-
-            for (int row = last; row >= first; row--)
-                for (int i = row * LevelTrail.PerRow; i < Mathf.Min((row + 1) * LevelTrail.PerRow, trail.Levels); i++)
+                var patch = PatchOf(g);
+                float shown = ListPop(patch.Center.y);
+                if (shown < 0.01f) continue;
+                int from = g * PerGroup, group = _region * GroupsPerRegion + g, count = LevelsInGroup(group);
+                bool closed = IsLevelLocked(start + from);
+                DrawPatch(patch.Scaled(shown, patch.Center), closed);
+                for (int i = from; i < from + count; i++)
                 {
                     int level = start + i;
-                    var at = OnScreen(trail.LevelAt(i));
-                    float pop = RowPop(at.y) * (_pressed == level ? 0.9f : 1f);
-                    if (pop < 0.01f) continue;
+                    float pop = shown * (_pressed == level ? 0.9f : 1f);
+                    var at = patch.Center + (StoneAt(i) - patch.Center) * shown;
                     bool locked = IsLevelLocked(level);
                     AddStanding(level == _current && !locked ? _stoneNow : Progress.IsSolved(level) ? _stoneDone : _stone, at, StoneSize * pop, locked ? new Color(0.66f, 0.68f, 0.70f) : Color.white);
                     DrawNumber(level + 1, -1, at + new Vector2(0f, -7f * pop), (level < 999 ? 14.5f : 12.5f) * pop, locked ? 0.75f : 1f);
                 }
-
-            // The levels to buy lie behind a gate.
-            int gate = freeLevelsPerRegion - 1;
-            if (Entitlements.IsUnlocked || gate >= trail.Levels - 1) return;
-            var stand = OnScreen(trail.Between(gate, 0.5f)) + new Vector2(0f, 12f);
-            float shown = RowPop(stand.y) * (_pressed == start + gate + 1 ? 0.95f : 1f);
-            if (shown < 0.01f) return;
-            AddStanding(_gate, stand, 0.82f * shown, Color.white);
-            AddLock(stand + new Vector2(0f, -13f * shown), 19f * shown, 1f);
+                var corner = new Vector2(patch.x + patch.w - 14f, patch.y + 6f);
+                if (closed) AddLock(corner, 22f * shown, 1f);
+                else if (_solved[group] >= count)
+                {
+                    var pet = _pets[(group + _region) % _pets.Length];
+                    float w = 36f * shown, h = w * pet.HeightPerWidth;
+                    Add(pet, new Box(corner.x - w * 0.5f, corner.y - h * 0.5f, w, h), Color.white);
+                }
+            }
+            if (HasBar) DrawBar(_appear < 0f ? 1f + _appear : Mathf.Clamp01(_appear / 0.25f));
         }
 
-        void DrawField(int field, Vector2 at)
+        // A patch of sand with a wooden rim, like the pens.
+        void DrawPatch(Box box, bool locked)
         {
-            int global = _region * FieldsPerRegion + field, growth = Growth(global);
-            float pop = RowPop(at.y);
-            if (pop < 0.01f) return;
-            bool locked = IsLevelLocked(global * LevelsPerField);
-            var picture = _crops[field % 2 * 4 + growth];
-            float w = 142f, h = w * picture.HeightPerWidth;
-            var box = new Box(at.x - w * 0.5f, at.y - h * 0.5f, w, h).Scaled(pop, at);
-            Add(picture, box, locked ? new Color(0.72f, 0.74f, 0.72f) : Color.white);
-            if (growth == 3)
-            {
-                float wake = !IsFresh(global) ? 1f : _wakingField == global ? Mathf.Clamp01(_wakingTime / 0.45f) : 0f;
-                var pet = _pets[(global * 3 + _region) % _pets.Length];
-                float pw = box.w * 0.34f, ph = pw * pet.HeightPerWidth;
-                var stand = new Box(box.x + box.w * 0.97f - pw, box.y + box.h * 0.92f - ph, pw, ph);
-                if (wake > 0f) Add(pet, stand.Scaled(Mathf.Max(0.01f, Ease.OutBack(wake, 2.5f)), new Vector2(stand.Center.x, stand.y + ph)), Color.white);
-            }
-            // The levels that grow it.
-            int from = global * LevelsPerField + 1, to = from - 1 + LevelsInField(global);
-            float bw = 24f + 8.2f * (Digits(from) + Digits(to) + 0.7f);
-            var badge = new Box(at.x - bw * 0.5f - 8f * pop, box.y + box.h - 11f * pop, bw, 24f);
-            DrawPill(badge, pop, growth == 3 ? 2 : 0);
-            DrawNumber(from, to, badge.Center + new Vector2(0f, -0.8f), 11f * pop, 1f);
+            void Panel(Box b, float corner, Color color) => AddPanel(_solid, b, corner, color);
+            Panel(new Box(box.x + 2f, box.y + 5f, box.w, box.h), 20f, new Color(0.08f, 0.16f, 0.04f, 0.30f));
+            Panel(box, 20f, locked ? new Color32(112, 86, 62, 255) : new Color32(150, 92, 52, 255));
+            Panel(new Box(box.x + 4f, box.y + 3.5f, box.w - 8f, box.h - 8.5f), 17f, locked ? new Color32(176, 154, 116, 255) : new Color32(228, 188, 128, 255));
         }
 
-        void DrawPath(Vector2[] points, int from, int to, float alpha)
+        // The whole list at a glance: a mark per group (green solved, gold begun), a frame around what shows, and the cow
+        // at the level to play next. While a finger is on it, the levels in the middle are written beside it.
+        void DrawBar(float alpha)
         {
-            if (alpha <= 0.01f || to <= from) return;
-            var uv = _path.uv;
-            // The picture repeats every 256 of its 272 rows.
-            float v0 = Mathf.Lerp(uv.yMin, uv.yMax, 8f / 272f), v1 = Mathf.Lerp(uv.yMin, uv.yMax, 264f / 272f);
-            var tint = Tint(Color.white, alpha);
-            const int Steps = 12; // points per repeat, so that it never ends between two of them
-            Vector2 Across(int i)
+            var bar = Bar;
+            Box Part(float from, float to, float grow) => new(bar.x - grow, bar.y + from * bar.h, bar.w + 2f * grow, (to - from) * bar.h, alpha);
+            AddPanel(_solid, bar.Faded(alpha).Grown(4f), 10f, new Color32(112, 66, 36, 255));
+            int groups = GroupsHere;
+            for (int g = 0; g < groups; g++)
             {
-                var d = (points[Mathf.Min(i + 1, points.Length - 1)] - points[Mathf.Max(i - 1, 0)]).normalized;
-                return new Vector2(-d.y, d.x) * PathWidth * 0.5f;
+                int group = _region * GroupsPerRegion + g;
+                var box = Part(g / (float)groups, (g + 1f) / groups, 0f);
+                box.y += 0.8f; box.h -= 1.6f;
+                AddPanel(_solid, box, 3f, IsLevelLocked(group * PerGroup) ? new Color32(120, 100, 82, 255) : _solved[group] >= LevelsInGroup(group) ? new Color32(126, 196, 74, 255)
+                    : _solved[group] > 0 ? new Color32(255, 201, 60, 255) : new Color32(214, 160, 108, 255));
             }
-            Vector2 a = points[from], an = Across(from);
-            for (int i = from; i < to; i++)
+            float top = Mathf.Clamp01(_scroll / ListHeight), bottom = Mathf.Clamp01((_scroll + _bottom - _top) / ListHeight);
+            var window = Part(top, bottom, 7f);
+            AddPanel(_solid, window, 8f, new Color(1f, 0.97f, 0.88f, _onBar ? 0.75f : 0.55f));
+            if (RegionOf(_current) == _region && !IsLevelLocked(_current))
             {
-                Vector2 b = points[i + 1], bn = Across(i + 1);
-                float va = Mathf.Lerp(v0, v1, i % Steps / (float)Steps), vb = Mathf.Lerp(v0, v1, (i % Steps + 1) / (float)Steps);
-                float height = OnScreen(a).y;
-                if (height < TopLine - 4f || height > BottomLine + 4f) { a = b; an = bn; continue; }
-                Vector2 q0 = OnScreen(a + an), q1 = OnScreen(a - an), q2 = OnScreen(b - bn), q3 = OnScreen(b + bn);
-                q0.y = Mathf.Clamp(q0.y, TopLine, BottomLine); q1.y = Mathf.Clamp(q1.y, TopLine, BottomLine); q2.y = Mathf.Clamp(q2.y, TopLine, BottomLine); q3.y = Mathf.Clamp(q3.y, TopLine, BottomLine);
-                int k = _vertices.Count;
-                _vertices.Add(new Vector3(q0.x, -q0.y)); _vertices.Add(new Vector3(q1.x, -q1.y)); _vertices.Add(new Vector3(q2.x, -q2.y)); _vertices.Add(new Vector3(q3.x, -q3.y));
-                _uvs.Add(new Vector2(uv.xMin, va)); _uvs.Add(new Vector2(uv.xMax, va)); _uvs.Add(new Vector2(uv.xMax, vb)); _uvs.Add(new Vector2(uv.xMin, vb));
-                for (int c = 0; c < 4; c++) _colors.Add(tint);
-                _triangles.Add(k); _triangles.Add(k + 1); _triangles.Add(k + 2); _triangles.Add(k); _triangles.Add(k + 2); _triangles.Add(k + 3);
-                a = b; an = bn;
+                float w = 22f, h = w * _pets[0].HeightPerWidth, y = bar.y + (_current - _region * _perRegion + 0.5f) / LevelsInRegion(_region) * bar.h;
+                Add(_pets[0], new Box(BarX - w * 0.5f, y - h * 0.5f, w, h, alpha), Color.white);
             }
+            if (!_onBar) return;
+            int middle = Mathf.Clamp(Mathf.FloorToInt((_scroll + (_bottom - _top) * 0.5f - ListPad) / PatchPitch), 0, groups - 1);
+            int from = _region * _perRegion + middle * PerGroup + 1, to = from - 1 + LevelsInGroup(_region * GroupsPerRegion + middle);
+            float wide = 34f + 11f * (Digits(from) + Digits(to) + 0.7f);
+            var bubble = new Box(BarX - 22f - wide, Mathf.Clamp(window.Center.y - 19f, _top, _bottom - 38f), wide, 38f);
+            DrawPill(bubble, 1f, 1);
+            DrawNumber(from, to, bubble.Center + new Vector2(0f, -0.8f), 17f, 1f);
         }
 
         // A picture standing on a point of the ground.
@@ -882,23 +711,19 @@ namespace BlocksEscape
                 }
                 return nearest;
             }
-            int start = _region * _perRegion;
-            var trail = Trail;
-            int gate = freeLevelsPerRegion - 1;
-            if (!Entitlements.IsUnlocked && gate < trail.Levels - 1 && (OnScreen(trail.Between(gate, 0.5f)) - at).magnitude < 24f) return start + gate + 1;
+            if (at.x > BarX - BarReach && HasBar) return -1;
             best = 34f * 34f;
-            int first = trail.RowBelow(Baseline + _scroll - at.y);
-            for (int i = first * LevelTrail.PerRow; i < Mathf.Min(trail.Levels, (first + 7) * LevelTrail.PerRow); i++)
+            for (int i = 0; i < LevelsInRegion(_region); i++)
             {
-                float d = (OnScreen(trail.LevelAt(i)) + new Vector2(0f, -6f) - at).sqrMagnitude;
-                if (d < best) { best = d; nearest = start + i; }
+                float d = (StoneAt(i) + new Vector2(0f, -6f) - at).sqrMagnitude;
+                if (d < best) { best = d; nearest = _region * _perRegion + i; }
             }
             return nearest;
         }
 
         // Where on screen (in pixels) a region or level of the current step lies.
         public Vector2 ScreenPointOf(int item) =>
-            ToPixels(_view == View.Countryside ? _to[PlaceAt(item)].Center : OnScreen(Trail.LevelAt(item - _region * _perRegion)) + new Vector2(0f, -6f));
+            ToPixels(_view == View.Countryside ? _to[PlaceAt(item)].Center : StoneAt(item - _region * _perRegion) + new Vector2(0f, -6f));
 
         public void Tap(Vector2 pixel)
         {
@@ -919,23 +744,22 @@ namespace BlocksEscape
         void Update()
         {
             if (!_shown) return;
-            if (_framedFor != new Vector2(Screen.width, Screen.height)) { Measure(); if (_view == View.Trail) MoveTo(Mathf.Clamp(_scroll, 0f, MostScroll)); Arrange(); Settle(); }
+            if (_framedFor != new Vector2(Screen.width, Screen.height)) { Measure(); if (_view == View.Levels) _scroll = Mathf.Clamp(_scroll, 0f, MostScroll); Arrange(); Settle(); }
             PlacePin();
             var pointer = Pointer.current;
             if (pointer != null && Interactive)
             {
                 Follow(pointer.position.ReadValue(), pointer.press.wasPressedThisFrame, pointer.press.wasReleasedThisFrame);
-                if (_view == View.Trail && Mouse.current != null && Mouse.current.scroll.ReadValue().y is var wheel && wheel != 0f) _speed += Mathf.Sign(wheel) * 420f;
+                if (_view == View.Levels && Mouse.current != null && Mouse.current.scroll.ReadValue().y is var wheel && wheel != 0f) _speed -= Mathf.Sign(wheel) * 420f;
             }
-            if (!Interactive) { _pressing = _dragging = false; return; }
+            if (!Interactive) { _pressing = _dragging = _onBar = false; return; }
             Glide();
-            WakeField();
         }
 
         // Comes to rest after a flick, and back from beyond an end.
         void Glide()
         {
-            if (_view != View.Trail || _dragging) return;
+            if (_view != View.Levels || _dragging || _onBar) return;
             float beyond = _scroll < 0f ? _scroll : _scroll > MostScroll ? _scroll - MostScroll : 0f;
             if (_speed == 0f && beyond == 0f) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f), scroll = _scroll;
@@ -950,50 +774,38 @@ namespace BlocksEscape
                 _speed *= Mathf.Exp(-scrollFriction * dt);
                 if (Mathf.Abs(_speed) < 6f) _speed = 0f;
             }
-            MoveTo(scroll + _speed * dt);
+            _scroll = scroll + _speed * dt;
             Draw();
         }
 
-        // The animal of a finished field moves in once the field is in view.
-        void WakeField()
-        {
-            if (_view != View.Trail) return;
-            if (_wakingField < 0)
-            {
-                for (int f = 0; f < Trail.Fields; f++)
-                {
-                    float y = OnScreen(Trail.FieldAt(f)).y;
-                    if (!IsFresh(_region * FieldsPerRegion + f) || y < _top || y > _bottom) continue;
-                    _wakingField = _region * FieldsPerRegion + f;
-                    _wakingTime = -0.15f;
-                    return;
-                }
-                return;
-            }
-            _wakingTime += Time.deltaTime;
-            if (_wakingTime > 0.6f) { _seenGrowth[_wakingField] = 3; _wakingField = -1; }
-            Draw();
-        }
-
-        // One frame of the pointer: a press squashes what it is on and letting go over it taps it; dragging scrolls the trail.
+        // One frame of the pointer: a press squashes what it is on and letting go over it taps it; dragging scrolls the list,
+        // on the bar at once to wherever the finger is.
         public void Follow(Vector2 screen, bool down, bool up)
         {
             var at = ToUnits(screen);
             if (down)
             {
-                _pressing = _view == View.Countryside ? at.y > _top - 24f && at.y < _bottom + 6f : at.y > TopLine && at.y < BottomLine; // not on the sign, the buttons or beyond the hedges
+                _pressing = at.y > _top && at.y < _bottom + (_view == View.Countryside ? 6f : 0f); // not on the sign or the back arrow
                 _dragging = false;
                 _pressedAt = _lastAt = at;
                 bool moving = Mathf.Abs(_speed) > 60f;
                 _speed = 0f;
-                if (_pressing && !moving) Press(Hit(at)); // a touch on a gliding trail only stops it
+                _onBar = _pressing && _view == View.Levels && HasBar && at.x > BarX - BarReach;
+                if (_onBar) ScrollToBar(at.y);
+                else if (_pressing && !moving) Press(Hit(at)); // a touch on a gliding list only stops it
                 return;
             }
             if (!_pressing) return;
+            if (_onBar)
+            {
+                if (up) _onBar = _pressing = false;
+                ScrollToBar(at.y);
+                return;
+            }
             if (!_dragging && (at - _pressedAt).magnitude > DragStart)
             {
                 Press(-1);
-                _dragging = _view == View.Trail;
+                _dragging = _view == View.Levels;
                 _lastAt = at;
             }
             if (_dragging)
@@ -1001,8 +813,8 @@ namespace BlocksEscape
                 float move = at.y - _lastAt.y, dt = Mathf.Max(Time.deltaTime, 0.001f);
                 _lastAt = at;
                 if (_scroll < 0f || _scroll > MostScroll) move *= 0.35f; // pulls against the end
-                if (!up || move != 0f) _speed = Mathf.Lerp(_speed, Mathf.Clamp(move / dt, -5200f, 5200f), 1f - Mathf.Exp(-dt * 22f));
-                if (move != 0f) { MoveTo(_scroll + move); Draw(); }
+                if (!up || move != 0f) _speed = Mathf.Lerp(_speed, Mathf.Clamp(-move / dt, -5200f, 5200f), 1f - Mathf.Exp(-dt * 22f));
+                if (move != 0f) { _scroll -= move; Draw(); }
             }
             if (!up) return;
             int pressed = _pressed;

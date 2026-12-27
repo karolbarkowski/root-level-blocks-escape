@@ -125,46 +125,5 @@ namespace BlocksEscape.EditorTools
             texture.Apply();
             return texture;
         }
-
-        [MenuItem("Blocks Escape/Set Up Level Map")]
-        public static void SetUpScene()
-        {
-            var flow = Object.FindAnyObjectByType<GameFlow>(FindObjectsInactive.Include);
-            var anchors = Object.FindObjectsByType<ScreenAnchor>(FindObjectsInactive.Include);
-            ScreenAnchor Prop(params string[] names) => anchors.FirstOrDefault(a => a != null && names.Contains(a.name));
-            var myLevel = Prop("My Level", "Level Range");
-            if (flow == null || myLevel == null) { Debug.LogError("The open scene is missing the level picker's plank."); return; }
-            var map = Object.FindAnyObjectByType<LevelMap>(FindObjectsInactive.Include);
-            bool fresh = map == null; // later runs leave the plank where it was put
-            if (fresh) map = Undo.AddComponent<LevelMap>(myLevel.transform.parent.gameObject);
-            Undo.RecordObjects(new Object[] { map, flow, myLevel, myLevel.gameObject }, "Set Up Level Map");
-            foreach (var old in flow.transform.root.GetComponentsInChildren<Transform>(true)) GameObjectUtility.RemoveMonoBehavioursWithMissingScript(old.gameObject); // the old picker
-            if (!myLevel.TryGetComponent<WorldButton>(out var button)) button = Undo.AddComponent<WorldButton>(myLevel.gameObject); // it only showed the range
-            button.enabled = true;
-            myLevel.name = "My Level";
-            void Set(Object target, params (string name, object value)[] values)
-            {
-                var so = new SerializedObject(target);
-                foreach (var (name, value) in values)
-                {
-                    var p = so.FindProperty(name);
-                    if (value is Vector2 v) p.vector2Value = v; else if (value is float f) p.floatValue = f; else if (value is bool b) p.boolValue = b; else p.objectReferenceValue = (Object)value;
-                }
-                so.ApplyModifiedProperties();
-            }
-            var plank = Prop("Settings", "Pick Level");
-            float size = new SerializedObject(plank).FindProperty("size").floatValue;
-            Set(myLevel, ("keepInSafeArea", true), ("avoidBoard", false));
-            Set(button, ("pressedSquash", 0.92f));
-            if (fresh) Set(myLevel, ("viewportPoint", new Vector2(0.6f, 0.04f)), ("size", size * 0.92f));
-            Set(map, ("art", AssetDatabase.LoadAssetAtPath<MapArt>(ArtPath)), ("viewCamera", Object.FindAnyObjectByType<BoardCamera>().GetComponent<Camera>()), ("myLevelButton", myLevel.GetComponent<WorldButton>()));
-            Set(flow, ("map", map));
-            // The old picker's section planks and tile, and the arrows between fields.
-            foreach (var name in new[] { "Sections Page", "Level Tile 1", "Previous Page", "Next Page", "Previous Field", "Next Field" })
-                foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
-                    if (t != null && t.name == name && t.GetComponentInChildren<LevelMap>(true) == null) Undo.DestroyObjectImmediate(t.gameObject);
-            EditorSceneManager.MarkSceneDirty(flow.gameObject.scene);
-            Debug.Log("Set up the level map.");
-        }
     }
 }
