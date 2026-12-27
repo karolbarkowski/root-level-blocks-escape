@@ -9,20 +9,20 @@ using UnityEngine;
 namespace BlocksEscape.EditorTools
 {
     // Packs the level map's pictures into one atlas with its material and MapArt: the fields and animals farm_map.py renders
-    // into Farm/Pictures/Map, a few props and the level tiles, and simple shapes drawn here. "Build Farm Art" runs it.
+    // into Farm/Pictures/Map, the places and paths farm_land.py renders there, the level tiles, and simple shapes drawn
+    // here. "Build Farm Art" and "Pack Level Map" run it.
     // "Set Up Level Map" puts the map into the open game scene in place of the old level picker.
     public static class MapArtSetup
     {
         const string Pictures = "Assets/Farm/Pictures", Atlas = Pictures + "/Map_Atlas.png", ArtPath = "Assets/Prefabs/Menu/MapArt.asset";
-        const int AtlasSize = 2048, Padding = 8, MostPixels = 300;
-        static readonly string[] Props = { "Barn", "Pond", "TreeLeft", "TreeRight", "Rocks", "BushWhite", "BushPink", "Crate" };
+        const int AtlasSize = 4096, Padding = 8;
+        const float UnitsPerPixel = 393f / 1080f; // of farm_land.py's layout
 
         public static void Build(System.Action<string, int> import)
         {
             if (!Directory.Exists(Pictures + "/Map")) return;
             var textures = new List<Texture2D>();
             foreach (var path in Directory.GetFiles(Pictures + "/Map", "*.png").OrderBy(p => p)) textures.Add(Read(path, 1000));
-            foreach (var prop in Props) textures.Add(Read($"{Pictures}/{prop}.png", MostPixels));
             foreach (var tile in new[] { "Tile", "TileDone" }) textures.Add(Read($"{Pictures}/{tile}.png", 240));
             textures.Add(Shape("panel", 96, 96, p => Rounded(p, 48, 48, 46, 40), (p, d) => Mathf.Lerp(1f, 0.95f, Mathf.Clamp01((-d - 3f) / 2f))));
             textures.Add(Shape("solid", 96, 96, p => Rounded(p, 48, 48, 46, 40)));
@@ -41,6 +41,15 @@ namespace BlocksEscape.EditorTools
             textures.Add(Shape("lock", 96, 112, p => LockShape(p) - 5f, null, p => LockShape(p) > -0.5f ? new Color(0.30f, 0.18f, 0.10f)
                 : (p - new Vector2(48f, 36f)).magnitude < 7f ? new Color(0.45f, 0.28f, 0.12f) : new Color(1f, 0.87f, 0.52f)));
 
+            var frames = new Dictionary<string, (Rect frame, Vector2 front)>();
+            foreach (var path in Directory.GetFiles(Pictures + "/Map", "frames_*.txt"))
+                foreach (var line in File.ReadAllLines(path))
+                {
+                    var w = line.Split(' ');
+                    float N(int i) => float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture) * UnitsPerPixel;
+                    if (w.Length >= 5) frames[w[0]] = (new Rect(N(1), N(2), N(3), N(4)), w.Length > 6 ? new Vector2(N(5), N(6)) : Vector2.zero);
+                }
+
             var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             var rects = atlas.PackTextures(textures.ToArray(), Padding, AtlasSize, false);
             if (Mathf.Abs(rects[0].width * atlas.width - textures[0].width) > 1f) Debug.LogError("The map's pictures don't fit their atlas at full size.");
@@ -58,7 +67,7 @@ namespace BlocksEscape.EditorTools
             material.shader = Shader.Find("BlocksEscape/Map");
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Atlas));
             art.material = material;
-            art.pictures = textures.Select((t, i) => new MapArt.Picture { name = t.name, uv = rects[i], size = new Vector2(t.width, t.height) }).ToArray();
+            art.pictures = textures.Select((t, i) => new MapArt.Picture { name = t.name, uv = rects[i], size = new Vector2(t.width, t.height), frame = frames.GetValueOrDefault(t.name).frame, front = frames.GetValueOrDefault(t.name).front }).ToArray();
             EditorUtility.SetDirty(material); EditorUtility.SetDirty(art);
             foreach (var t in textures) Object.DestroyImmediate(t);
             Object.DestroyImmediate(atlas); Object.DestroyImmediate(full);

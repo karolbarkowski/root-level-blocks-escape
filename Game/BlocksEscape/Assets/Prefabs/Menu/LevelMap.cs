@@ -7,8 +7,9 @@ using UnityEngine.InputSystem;
 
 namespace BlocksEscape
 {
-    // The level picker: a farm map in three steps. The countryside shows the regions, a region its ten fields, a field its
-    // level tiles; tapping zooms in, so any level is three taps away without scrolling. A field grows with its solved
+    // The level picker: a farm map in three steps. The countryside shows the regions as places on
+    // the meadow, joined by a path, each with only its number of solved levels; a region shows its ten fields, a field its
+    // level tiles. Tapping zooms in, so any level is three taps away without scrolling. A field grows with its solved
     // levels (soil, sprouts, growing) and is ripe with an animal in it once all are solved. The cow pin marks the
     // level to play next.
     //
@@ -29,13 +30,11 @@ namespace BlocksEscape
         {
             public string name;
             public Color color;
-            public string landmark;
-            public float landmarkSize;
             public string evenCrop, oddCrop;
 
-            public RegionLook(string name, uint rgb, string landmark, float landmarkSize, string evenCrop, string oddCrop)
+            public RegionLook(string name, uint rgb, string evenCrop, string oddCrop)
             {
-                this.name = name; this.landmark = landmark; this.landmarkSize = landmarkSize; this.evenCrop = evenCrop; this.oddCrop = oddCrop;
+                this.name = name; this.evenCrop = evenCrop; this.oddCrop = oddCrop;
                 color = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             }
         }
@@ -54,13 +53,14 @@ namespace BlocksEscape
         [SerializeField, Min(1)] int freeLevels = 10;
 
         [Header("Look")]
+        [Tooltip("In the order of the places farm_land.py draws.")]
         [SerializeField] RegionLook[] regions =
         {
-            new("MEADOW", 0xA9D860, "BushWhite", 0.9f, "wheat", "sunflower"), new("ORCHARD", 0x8ECB58, "TreeLeft", 1f, "carrot", "cabbage"),
-            new("POND", 0x8FD3A6, "Pond", 1.05f, "cabbage", "sunflower"), new("BARNYARD", 0xDCB36C, "Barn", 0.95f, "corn", "pumpkin"),
-            new("HAYLOFT", 0xECD06A, "animal_haybale", 0.75f, "wheat", "corn"), new("HILLTOP", 0xB3C98A, "Rocks", 1f, "carrot", "pumpkin"),
-            new("GARDEN", 0xBFE07A, "BushPink", 0.95f, "sunflower", "cabbage"), new("WOODLAND", 0x7DBB62, "TreeRight", 0.95f, "pumpkin", "carrot"),
-            new("MARKET", 0xE3B878, "Crate", 0.85f, "cabbage", "corn"), new("HARVEST", 0xE8C257, "Barn", 0.95f, "pumpkin", "wheat"),
+            new("MEADOW", 0xA9D860, "wheat", "sunflower"), new("ORCHARD", 0x8ECB58, "carrot", "cabbage"),
+            new("POND", 0x8FD3A6, "cabbage", "sunflower"), new("BARNYARD", 0xDCB36C, "corn", "pumpkin"),
+            new("HAYLOFT", 0xECD06A, "wheat", "corn"), new("HILLTOP", 0xB3C98A, "carrot", "pumpkin"),
+            new("GARDEN", 0xBFE07A, "sunflower", "cabbage"), new("WOODLAND", 0x7DBB62, "pumpkin", "carrot"),
+            new("MARKET", 0xE3B878, "cabbage", "corn"), new("HARVEST", 0xE8C257, "pumpkin", "wheat"),
         };
         [SerializeField, Min(0.05f)] float zoomTime = 0.42f;
         [Tooltip("Horizontal drag that goes to the next or previous field, as a share of the screen width.")]
@@ -75,7 +75,7 @@ namespace BlocksEscape
         const int FieldsPerRegion = 10, MostFields = 100, TileColumns = 5;
         const float Width = 393f, Distance = 2f, DragTolerance = 0.03f;
         const int MeshOrder = -20, TextOrder = -19, PinOrder = -18; // over the scenery, under the menu props
-        const float LabelsOut = 0.12f, LabelsIn = 0.22f;
+        const float LabelsOut = 0.12f, LabelsIn = 0.22f, BadgeHeight = 31f, PlaceDelay = 0.045f;
         static readonly string[] Animals = { "cow", "pig", "chicken", "sheep", "horse", "cat", "dog" };
 
         struct Box
@@ -83,6 +83,7 @@ namespace BlocksEscape
             public float x, y, w, h, a;
             public Box(float x, float y, float w, float h, float a = 1f) { this.x = x; this.y = y; this.w = w; this.h = h; this.a = a; }
             public Vector2 Center => new(x + w * 0.5f, y + h * 0.5f);
+            public Box Faded(float alpha) => new(x, y, w, h, alpha);
             public bool Contains(Vector2 p) => p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
             public Box Grown(float by) => new(x - by, y - by, w + 2f * by, h + 2f * by, a);
             public Box Scaled(float s, Vector2 about) => new(about.x + (x - about.x) * s, about.y + (y - about.y) * s, w * s, h * s, a);
@@ -104,19 +105,19 @@ namespace BlocksEscape
         Transform _root, _pin;
         Mesh _mesh;
         MapArt.Picture _panel, _solid, _ring, _lock, _tile, _tileDone, _soil;
-        MapArt.Picture[] _landmarks, _pets;
+        MapArt.Picture[] _places, _paths, _pets;
         MapArt.Picture[,] _crops;     // region * 2 + odd field, growth 1..3
         float _fieldShape;            // height of a field's picture for its width
 
-        // Boxes per region plate, landmark and field: where they are, where a zoom started and where it goes.
+        // Boxes per region's panel, its place on the meadow, field, and path to the next region: where they are, where a zoom started and where it goes.
         Box[] _now, _from, _to;
-        int[] _solved, _seenGrowth;   // per field
+        int[] _solved, _seenGrowth;   // per field; the growth its player last saw
         float _height, _top, _bottom; // units: the screen, and the part of it the map fills
         float _unitWidth;             // units across the whole screen
         Vector2 _framedFor;
 
-        Label[] _names, _counts, _ranges, _numbers;
-        float _labelScale = 1f, _tileTime = 10f, _reveal = 1f, _petTime = 10f;
+        Label[] _counts, _ranges, _numbers;
+        float _labelScale = 1f, _tileTime = 10f, _reveal = 1f, _petTime;
         Vector2 _pinAt;
         float _pinSize;
 
@@ -195,7 +196,7 @@ namespace BlocksEscape
             AddQuad(0f, 0f, 1f, 1f, _soil.uv, new Color32(255, 255, 255, 2));
             Upload(_mesh);
             _root.gameObject.SetActive(true);
-            foreach (var labels in new[] { _names, _counts, _ranges, _numbers })
+            foreach (var labels in new[] { _counts, _ranges, _numbers })
                 foreach (var label in labels) Place(label, Vector2.zero, 0.02f, true);
             yield return null;
             yield return null;
@@ -216,19 +217,21 @@ namespace BlocksEscape
             _tile = art.Find("Tile"); _tileDone = art.Find("TileDone"); _soil = art.Find("field_soil0");
             _fieldShape = _soil.HeightPerWidth;
             _pets = Array.ConvertAll(Animals, a => art.Find("animal_" + a));
-            _landmarks = new MapArt.Picture[_regions];
+            _places = new MapArt.Picture[_regions];
+            _paths = new MapArt.Picture[_regions - 1];
+            for (int i = 0; i < _paths.Length; i++) _paths[i] = art.Find($"path{i + 1}");
             _crops = new MapArt.Picture[_regions * 2, 4];
             for (int r = 0; r < _regions; r++)
             {
                 var look = Look(r);
-                _landmarks[r] = art.Find(look.landmark);
+                _places[r] = art.Find($"place{r + 1}");
                 for (int g = 0; g < 4; g++)
                 {
                     _crops[r * 2, g] = g == 0 ? _soil : art.Find($"field_{look.evenCrop}{g}");
                     _crops[r * 2 + 1, g] = g == 0 ? _soil : art.Find($"field_{look.oddCrop}{g}");
                 }
             }
-            _now = new Box[2 * _regions + _fields]; _from = new Box[_now.Length]; _to = new Box[_now.Length];
+            _now = new Box[2 * _regions + _fields + _paths.Length]; _from = new Box[_now.Length]; _to = new Box[_now.Length];
             _solved = new int[_fields]; _seenGrowth = null;
 
             _root = new GameObject("Map").transform;
@@ -246,12 +249,9 @@ namespace BlocksEscape
             Add(_pets[0], new Box(-face * 0.5f, -h + 22f - face * _pets[0].HeightPerWidth * 0.5f, face, face * _pets[0].HeightPerWidth), Color.white);
             Upload(pinMesh);
 
-            _names = NewLabels("Region", _regions, TextAlignmentOptions.Left);
-            _counts = NewLabels("Count", _regions, TextAlignmentOptions.Right);
+            _counts = NewLabels("Solved", _regions, TextAlignmentOptions.Center);
             _ranges = NewLabels("Range", Mathf.Min(_fields, FieldsPerRegion), TextAlignmentOptions.Center);
             _numbers = NewLabels("Level", _perField, TextAlignmentOptions.Center);
-            // Lettered once now, so the first time the map opens doesn't have to wait for it.
-            for (int r = 0; r < _regions; r++) Write(_names[r], Look(r).name, 11.5f, 150f, TextAlignmentOptions.Left);
         }
 
         static Mesh NewMesh(string name)
@@ -315,12 +315,7 @@ namespace BlocksEscape
         void WriteLabels(View view)
         {
             if (view == View.Countryside)
-                for (int r = 0; r < _regions; r++)
-                {
-                    int solved = 0, all = 0;
-                    for (int j = 0; j < FieldsIn(r); j++) { solved += _solved[r * FieldsPerRegion + j]; all += LevelsIn(r * FieldsPerRegion + j); }
-                    Write(_counts[r], IsRegionLocked(r) ? "LOCKED" : solved == all ? "ALL DONE" : $"{solved}/{all}", 8.5f, 90f, TextAlignmentOptions.Right);
-                }
+                for (int r = 0; r < _regions; r++) Write(_counts[r], SolvedIn(r).ToString(), 15f, 70f, TextAlignmentOptions.Center);
             else if (view == View.Region)
                 for (int j = 0; j < FieldsIn(_region); j++) Write(_ranges[j], Range(_region * FieldsPerRegion + j), 12.5f, 150f, TextAlignmentOptions.Center);
             else
@@ -331,11 +326,7 @@ namespace BlocksEscape
         {
             bool countryside = _shown && _view == View.Countryside, region = _shown && _view == View.Region, field = _shown && _view == View.Field;
             for (int r = 0; r < _regions; r++)
-            {
-                var plate = _to[r];
-                Place(_names[r], new Vector2(plate.x + 11f, plate.y + 16f), _labelScale, countryside);
-                Place(_counts[r], new Vector2(plate.x + plate.w - 11f, plate.y + 17f), _labelScale, countryside);
-            }
+                Place(_counts[r], BadgeBox(r).Center + new Vector2(0f, -0.6f), BadgePop(r), countryside && !IsRegionLocked(r));
             for (int j = 0; j < _ranges.Length; j++)
             {
                 bool used = region && j < FieldsIn(_region);
@@ -353,7 +344,9 @@ namespace BlocksEscape
 
         // ---------------------------------------------------------------- layout
 
+        int PlaceAt(int region) => _regions + region;
         int FieldAt(int field) => 2 * _regions + field;
+        int PathAt(int path) => 2 * _regions + _fields + path;
 
         // The screen in units, and the root that puts the units in front of the camera.
         void Measure()
@@ -383,21 +376,24 @@ namespace BlocksEscape
             return new Vector2((pixel.x - safe.xMin) / safe.width, (pixel.y - safe.yMin) / safe.height);
         }
 
-        Box PlateBox(int region)
+        // From farm_land.py's layout to the screen: as many places as there are regions, in the middle of the room there is.
+        Box Framed(in MapArt.Picture picture)
         {
-            int columns = _regions <= 3 ? 1 : 2, rows = (_regions + columns - 1) / columns;
-            float w = (Width - 16f - 8f * (columns - 1)) / columns, h = Mathf.Min((_bottom - _top) / rows, columns == 1 ? 190f : 160f);
-            float y0 = _top + (_bottom - _top - h * rows) * 0.5f;
-            return new Box(8f + region % columns * (w + 8f), y0 + region / columns * h, w, h - 8f);
+            float top = float.MaxValue, bottom = 0f;
+            foreach (var place in _places) { top = Mathf.Min(top, place.frame.yMin); bottom = Mathf.Max(bottom, place.frame.yMax); }
+            float start = _top - 10f, room = _bottom + 4f - start, scale = Mathf.Min(1f, room / (bottom - top)), y = start + (room - (bottom - top) * scale) * 0.5f;
+            var f = picture.frame;
+            return new Box(Width * 0.5f + (f.x - Width * 0.5f) * scale, y + (f.y - top) * scale, f.width * scale, f.height * scale);
         }
 
-        // A field in its region's plate on the countryside: a grid of 4 x 3 whose top right corner is the landmark's.
-        Box SlotBox(int region, int j)
+        // A region's number stands on the front edge of its place.
+        Box BadgeBox(int region)
         {
-            var plate = PlateBox(region);
-            int slot = j < 2 ? j : j + 2;
-            float cw = (plate.w - 14f) / 4f, ch = (plate.h - 32f) / 3f, w = Mathf.Min(cw - 3f, (ch - 2f) / _fieldShape);
-            return new Box(plate.x + 7f + slot % 4 * cw + (cw - w) * 0.5f, plate.y + 28f + slot / 4 * ch, w, w * _fieldShape);
+            var place = _to[PlaceAt(region)];
+            var picture = _places[region];
+            var front = new Vector2(place.x + (picture.front.x - picture.frame.x) / picture.frame.width * place.w, place.y + (picture.front.y - picture.frame.y) / picture.frame.height * place.h);
+            float w = Mathf.Max(38f, 22f + 11f * SolvedIn(region).ToString().Length);
+            return new Box(front.x - w * 0.5f, front.y - BadgeHeight * 0.7f, w, BadgeHeight);
         }
 
         // A field in the region step.
@@ -430,49 +426,47 @@ namespace BlocksEscape
         // Fills _to with where everything belongs at the current step. What lies outside slides away as if the camera zoomed.
         void Arrange()
         {
-            var picked = PlateBox(_region);
+            Vector2 picked = Framed(_places[_region]).Center;
             var middle = new Vector2(Width * 0.5f, (_top + _bottom) * 0.5f);
             Box Away(Box b, Vector2 from, float zoom)
             {
                 var c = middle + (new Vector2(b.x, b.y) - from) * zoom;
                 return new Box(c.x, c.y, b.w * zoom, b.h * zoom, 0f);
             }
+            bool countryside = _view == View.Countryside;
             for (int r = 0; r < _regions; r++)
             {
-                var plate = PlateBox(r);
-                float cell = (plate.h - 32f) / 3f, w = Mathf.Min(plate.w * 0.4f, cell * 1.4f) * Look(r).landmarkSize, h = w * _landmarks[r].HeightPerWidth;
-                var land = new Box(plate.x + plate.w * 0.76f - w * 0.5f, plate.y + 27f + (cell - h) * 0.5f, w, h);
-                if (_view == View.Countryside) { _to[r] = plate; _to[_regions + r] = land; }
-                else if (r == _region)
-                {
-                    _to[r] = new Box(5f, _top - 4f, Width - 10f, _bottom - _top + 4f);
-                    _to[_regions + r] = Away(land, picked.Center, 2.4f);
-                    // A small field leaves room under its tiles: the landmark stands there.
-                    if (_view == View.Field)
-                    {
-                        var tiles = FieldLayout().tiles;
-                        float y = tiles.y + tiles.h + 14f, room = _bottom - y - 8f, lh = Mathf.Min(room, 120f * Look(r).landmarkSize), lw = lh / _landmarks[r].HeightPerWidth;
-                        if (room > 70f) _to[_regions + r] = new Box((Width - lw) * 0.5f, y + (room - lh) * 0.5f, lw, lh);
-                    }
-                }
-                else { _to[r] = Away(plate, picked.Center, 2.4f); _to[_regions + r] = Away(land, picked.Center, 2.4f); }
+                var place = Framed(_places[r]);
+                _to[r] = countryside ? place.Faded(0f) : r == _region ? new Box(5f, _top - 4f, Width - 10f, _bottom - _top + 4f) : Away(place, picked, 2.4f);
+                _to[PlaceAt(r)] = countryside ? place : Away(place, picked, 2.4f);
+                // A small field leaves room under its tiles: the region's place stands there.
+                if (_view != View.Field || r != _region) continue;
+                var tiles = FieldLayout().tiles;
+                float y = tiles.y + tiles.h + 14f, room = _bottom - y - 8f, h = Mathf.Min(room, 120f), w = h / _places[r].HeightPerWidth;
+                if (room > 70f) _to[PlaceAt(r)] = new Box((Width - w) * 0.5f, y + (room - h) * 0.5f, w, h);
             }
+            for (int i = 0; i < _paths.Length; i++) _to[PathAt(i)] = countryside ? Framed(_paths[i]) : Away(Framed(_paths[i]), picked, 2.4f);
             for (int f = 0; f < _fields; f++)
             {
                 int r = RegionOf(f), j = f % FieldsPerRegion;
                 Box box;
-                if (_view == View.Countryside) box = SlotBox(r, j);
-                else if (r != _region) box = Away(SlotBox(r, j), picked.Center, 2.4f);
+                if (countryside || r != _region) // out of sight inside its place, where it comes from
+                {
+                    var place = _to[PlaceAt(r)];
+                    float w = place.w * 0.2f;
+                    var at0 = place.Center + new Vector2((j % 2 - 0.5f) * place.w * 0.5f, (j / 2 - 2f) * place.h * 0.16f);
+                    box = new Box(at0.x - w * 0.5f, at0.y - w * _fieldShape * 0.5f, w, w * _fieldShape, 0f);
+                }
                 else if (_view == View.Region) box = BigBox(j);
                 else if (f == _field) box = FieldLayout().picture;
                 else box = Away(BigBox(j), BigBox(_field % FieldsPerRegion).Center, 2.2f);
                 _to[FieldAt(f)] = box;
             }
             int cf = FieldOf(_current);
-            var at = _to[FieldAt(cf)];
+            var at = _to[countryside ? PlaceAt(RegionOf(cf)) : FieldAt(cf)];
             _pinSize = 0f;
             if (IsFieldLocked(cf)) return; // the lock stands there
-            if (_view == View.Countryside) { _pinAt = new Vector2(at.Center.x, at.y + at.h * 1.05f); _pinSize = 0.5f; }
+            if (countryside) { _pinAt = new Vector2(at.x + at.w * 0.8f, Mathf.Max(at.y + at.h * 0.42f, _top + 52f)); _pinSize = 1f; } // clear of the sign
             else if (_view == View.Region && RegionOf(cf) == _region) { _pinAt = new Vector2(at.Center.x, at.y + at.h * 0.62f); _pinSize = 1f; }
             else if (_view == View.Field && cf == _field)
             {
@@ -492,6 +486,8 @@ namespace BlocksEscape
                 _solved[f] = 0;
                 for (int i = 0; i < LevelsIn(f); i++) if (Progress.IsSolved(f * _perField + i)) _solved[f]++;
             }
+            _seenGrowth ??= Array.ConvertAll(AllFields(), Growth);
+            for (int f = 0; f < _fields; f++) if (!IsFresh(f)) _seenGrowth[f] = Growth(f);
             myLevelButton.GetComponent<WorldLabel>().Text = $"MY LEVEL {_current + 1}";
             if (_shown) { WriteLabels(_view); Arrange(); Settle(); }
         }
@@ -512,22 +508,34 @@ namespace BlocksEscape
             Measure();
             WriteLabels(_view);
             Arrange();
-            for (float t = 0f; t < 0.62f; t += Time.deltaTime)
+            for (float t = 0f; t < (_view == View.Countryside ? 0.95f : 0.62f); t += Time.deltaTime)
             {
                 _reveal = t;
-                _labelScale = Ease.OutBack(Mathf.Clamp01((t - 0.3f) / LabelsIn));
+                _labelScale = Ease.OutBack(Mathf.Clamp01((t - (_view == View.Countryside ? 0.6f : 0.3f)) / LabelsIn));
                 _tileTime = t - 0.25f;
                 Settle();
                 yield return null;
             }
             _reveal = _tileTime = 10f; _labelScale = 1f;
-            // Fields finished since the map was last seen: their animals move in now.
-            _seenGrowth ??= Array.ConvertAll(_solved, _ => -1);
-            _petTime = 10f;
-            for (int f = 0; f < _fields; f++) if (_seenGrowth[f] is >= 0 and < 3 && Growth(f) == 3) _petTime = 0f;
-            for (; _petTime < 0.6f; _petTime += Time.deltaTime) { Settle(); yield return null; }
-            _petTime = 10f;
-            for (int f = 0; f < _fields; f++) _seenGrowth[f] = Growth(f);
+            yield return Welcome();
+            Settle();
+        }
+
+        int[] AllFields() { var all = new int[_fields]; for (int f = 0; f < _fields; f++) all[f] = f; return all; }
+
+        // Finished since its player last saw it: its animal is still to move in.
+        bool IsFresh(int field) => _seenGrowth != null && Growth(field) == 3 && _seenGrowth[field] < 3;
+
+        // The animals of newly finished fields in view move in.
+        IEnumerator Welcome()
+        {
+            if (_view == View.Countryside) yield break;
+            var fresh = new List<int>();
+            for (int f = 0; f < _fields; f++) if (IsFresh(f) && (_view == View.Region ? RegionOf(f) == _region : f == _field)) fresh.Add(f);
+            if (fresh.Count == 0) yield break;
+            for (_petTime = 0f; _petTime < 0.6f; _petTime += Time.deltaTime) { Settle(); yield return null; }
+            foreach (int f in fresh) _seenGrowth[f] = 3;
+            _petTime = 0f;
             Settle();
         }
 
@@ -579,6 +587,7 @@ namespace BlocksEscape
             for (; _tileTime < 0.45f && _view == View.Field; _tileTime += Time.deltaTime) { Draw(); yield return null; }
             _tileTime = 10f;
             Settle();
+            yield return Welcome();
         }
 
         // Going to the next field: the new one comes in from the side it lies on, the old one leaves the other way.
@@ -605,31 +614,87 @@ namespace BlocksEscape
         float TilePop(int i) => _tileTime < 0f ? Mathf.Clamp01(_tileTime <= -1f ? 2f + _tileTime : 0f)
             : Ease.OutBack(Mathf.Clamp01((_tileTime - i % TileColumns * 0.02f - i / TileColumns * 0.025f) / 0.22f));
 
+        // Appearing one after the other: the panel, or the places with the path running from each to the next.
         float Reveal(int region) => _reveal < 0f ? Mathf.Clamp01(1f - Ease.InBack(Mathf.Clamp01(-_reveal - 1f)))
-            : Ease.OutBack(Mathf.Clamp01((_reveal - region * 0.025f) / 0.3f));
+            : Ease.OutBack(Mathf.Clamp01((_reveal - region * PlaceDelay) / 0.3f));
+
+        // How much of a path is drawn.
+        float PathReveal(int path) => _reveal < 0f ? 1f : Mathf.Clamp01((_reveal - 0.12f - path * PlaceDelay) / 0.2f);
+
+        float BadgePop(int region) => _labelScale * (_pressed == region && _view == View.Countryside ? 0.94f : 1f);
+
+        enum Badge { Open, Current, Done }
+
+        int SolvedIn(int region)
+        {
+            int solved = 0;
+            for (int j = 0; j < FieldsIn(region); j++) solved += _solved[region * FieldsPerRegion + j];
+            return solved;
+        }
+
+        Badge BadgeOf(int region)
+        {
+            for (int j = 0; j < FieldsIn(region); j++)
+                if (Growth(region * FieldsPerRegion + j) < 3) return RegionOf(FieldOf(_current)) == region ? Badge.Current : Badge.Open;
+            return Badge.Done;
+        }
+
+        void DrawBadge(int region)
+        {
+            float pop = BadgePop(region);
+            if (pop < 0.01f) return;
+            var box = BadgeBox(region);
+            var middle = box.Center;
+            if (IsRegionLocked(region)) { AddLock(middle + new Vector2(0f, -6f), 28f * pop, 1f); return; }
+            var (edge, face, shine) = BadgeOf(region) switch
+            {
+                Badge.Done => (new Color32(63, 122, 34, 255), new Color32(109, 179, 63, 255), new Color32(143, 208, 90, 255)),
+                Badge.Current => (new Color32(168, 102, 26, 255), new Color32(255, 201, 60, 255), new Color32(255, 224, 122, 255)),
+                _ => (new Color32(98, 58, 32, 255), new Color32(181, 114, 66, 255), new Color32(207, 143, 92, 255)),
+            };
+            void Pill(Box b, Color color) => AddPanel(_solid, b.Scaled(pop, middle), b.h * 0.5f * pop, color);
+            Pill(new Box(box.x + 1f, box.y + 3.5f, box.w, box.h), new Color(0.08f, 0.16f, 0.04f, 0.35f));
+            Pill(box, edge);
+            Pill(new Box(box.x + 2.6f, box.y + 2.2f, box.w - 5.2f, box.h - 5.8f), face);
+            Pill(new Box(box.x + 9f, box.y + 4.4f, box.w - 18f, 3.2f), shine);
+        }
 
         void Draw()
         {
             Clear();
-            // The plate that fills the screen goes under the others while they fade.
+            bool countryside = _view == View.Countryside;
+            for (int i = 0; i < _paths.Length; i++)
+            {
+                var box = _now[PathAt(i)];
+                if (_reveal < 0f) box.a *= Mathf.Clamp01(2f + _reveal); // closing
+                box.a = Mathf.Clamp01(box.a * 2f - 1f); // gone before the places are see-through
+                AddWiped(_paths[i], box, PathReveal(i), _places[i].frame.center, _places[i + 1].frame.center);
+            }
+            // The region that fills the screen goes over the others while they fade.
             for (int pass = 0; pass < 2; pass++)
                 for (int r = 0; r < _regions; r++)
                 {
-                    if ((r == _region) != (pass == 1)) continue;
-                    var plate = _now[r];
-                    var middle = plate.Center;
-                    float scale = Reveal(r) * (_view == View.Countryside && _pressed == r ? 0.96f : 1f);
-                    if (plate.a < 0.01f || scale < 0.01f) continue;
+                    if ((r == _region && !countryside) != (pass == 1)) continue;
                     bool locked = IsRegionLocked(r);
-                    var tint = Look(r).color;
-                    if (locked) tint = Color.Lerp(tint, new Color(0.62f, 0.66f, 0.58f), 0.55f);
-                    var shadow = plate; shadow.y += 4f; shadow.x += 1f;
-                    AddPanel(_solid, shadow.Scaled(scale, middle), 24f * scale, new Color(0.1f, 0.2f, 0.05f, 0.4f));
-                    AddPanel(_panel, plate.Scaled(scale, middle), 24f * scale, tint);
-                    Add(_landmarks[r], _now[_regions + r].Scaled(scale, middle), Color.white);
+                    float scale = Reveal(countryside ? r : 0);
+                    if (scale < 0.01f) continue;
+                    var panel = _now[r];
+                    var middle = panel.Center;
+                    if (panel.a > 0.01f)
+                    {
+                        var tint = Look(r).color;
+                        if (locked) tint = Color.Lerp(tint, new Color(0.62f, 0.66f, 0.58f), 0.55f);
+                        var shadow = panel; shadow.y += 4f; shadow.x += 1f;
+                        AddPanel(_solid, shadow.Scaled(scale, middle), 24f * scale, new Color(0.1f, 0.2f, 0.05f, 0.4f));
+                        AddPanel(_panel, panel.Scaled(scale, middle), 24f * scale, tint);
+                    }
+                    var place = _now[PlaceAt(r)];
+                    if (countryside && _pressed == r) place = place.Scaled(0.95f, place.Center);
+                    Add(_places[r], countryside ? place.Scaled(scale, place.Center) : place.Scaled(scale, middle), locked ? new Color(0.70f, 0.74f, 0.70f) : Color.white);
                     for (int j = 0; j < FieldsIn(r); j++) if (r * FieldsPerRegion + j != _field) DrawField(r * FieldsPerRegion + j, scale, middle);
                     if (RegionOf(_field) == r) DrawField(_field, scale, middle);
                 }
+            if (_shown && countryside) for (int r = 0; r < _regions; r++) DrawBadge(r);
             if (_shown && _view == View.Field) DrawTiles();
             Upload(_mesh);
             PlaceLabels();
@@ -646,7 +711,7 @@ namespace BlocksEscape
             if (_view == View.Region && _pressed == f) box = box.Scaled(0.95f, box.Center);
             int growth = Growth(f), region = RegionOf(f);
             bool locked = IsFieldLocked(f);
-            float wake = growth == 3 && _petTime < 1f && _seenGrowth[f] is >= 0 and < 3 ? Mathf.Clamp01(_petTime / 0.45f) : 1f;
+            float wake = IsFresh(f) ? Mathf.Clamp01(_petTime / 0.45f) : 1f;
             box = box.Scaled(scale, middle);
             Add(_crops[region * 2 + f % 2, growth], box, locked ? new Color(0.72f, 0.74f, 0.72f) : Color.white);
             if (growth == 3)
@@ -705,6 +770,19 @@ namespace BlocksEscape
 
         void Add(in MapArt.Picture picture, Box b, Color color) => AddQuad(b.x, b.y, b.x + b.w, b.y + b.h, picture.uv, Tint(color, b.a));
 
+        // Part of a path, from the place it starts at towards the next.
+        void AddWiped(in MapArt.Picture picture, Box b, float share, Vector2 from, Vector2 to)
+        {
+            if (share <= 0f) return;
+            float x0 = 0f, x1 = 1f, y0 = 0f, y1 = 1f;
+            if (Mathf.Abs(to.x - from.x) < Mathf.Abs(to.y - from.y)) y1 = share;
+            else if (to.x > from.x) x1 = share;
+            else x0 = 1f - share;
+            var uv = picture.uv;
+            AddQuad(b.x + b.w * x0, b.y + b.h * y0, b.x + b.w * x1, b.y + b.h * y1, Rect.MinMaxRect(Mathf.Lerp(uv.xMin, uv.xMax, x0),
+                Mathf.Lerp(uv.yMax, uv.yMin, y1), Mathf.Lerp(uv.xMin, uv.xMax, x1), Mathf.Lerp(uv.yMax, uv.yMin, y0)), Tint(Color.white, b.a));
+        }
+
         // A panel of any size from a small picture: its corners keep their shape, the rest stretches.
         void AddPanel(in MapArt.Picture picture, Box b, float corner, Color color)
         {
@@ -750,8 +828,19 @@ namespace BlocksEscape
         // What lies under a point: the region, the field (across all regions) or the tile, whatever the step shows; or -1.
         int Hit(Vector2 at)
         {
-            if (_view == View.Countryside) { for (int r = 0; r < _regions; r++) if (_to[r].Contains(at)) return r; }
-            else if (_view == View.Region)
+            if (_view == View.Countryside)
+            {
+                // Neighbours overlap a little: the nearest one counts.
+                int nearest = -1;
+                float best = float.MaxValue;
+                for (int r = 0; r < _regions; r++)
+                {
+                    float d = (_to[PlaceAt(r)].Center - at).sqrMagnitude;
+                    if (d < best && (_to[PlaceAt(r)].Contains(at) || BadgeBox(r).Grown(4f).Contains(at))) { best = d; nearest = r; }
+                }
+                return nearest;
+            }
+            if (_view == View.Region)
             {
                 for (int j = 0; j < FieldsIn(_region); j++)
                 {
@@ -768,7 +857,7 @@ namespace BlocksEscape
         // Where on screen (in pixels) a region, field or tile of the current step lies.
         public Vector2 ScreenPointOf(int item)
         {
-            var c = _view == View.Countryside ? _to[item].Center : _view == View.Region ? _to[FieldAt(item)].Center : TileBox(item).Center;
+            var c = _view == View.Countryside ? _to[PlaceAt(item)].Center : _view == View.Region ? _to[FieldAt(item)].Center : TileBox(item).Center;
             return new Vector2(((c.x - Width * 0.5f) / _unitWidth + 0.5f) * Screen.width, (1f - c.y / _height) * Screen.height);
         }
 

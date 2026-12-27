@@ -189,8 +189,12 @@ namespace BlocksEscape.EditorTools
             Restyle("BackButton", "ArrowLeft", -10, true);
             Restyle("TitleSign", "Title", -12, false);
             Restyle("Sign", "Sign", -14, false, new Vector3(0f, 1.15f, 0.08f), 0.80f, 3.7f);
-            MapArtSetup.Build((path, size) => Import(path, size, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Clamp));
+            PackMap();
         }
+
+        // Only the level map's texture, after its pictures changed.
+        [MenuItem("Blocks Escape/Pack Level Map")]
+        public static void PackMap() => MapArtSetup.Build((path, size) => Import(path, size, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Clamp));
 
         // Puts a picture in place of a menu prop's old model; the root keeps its components and what scenes changed on it.
         static void Restyle(string prop, string picture, int order, bool button, Vector3 textAt = default, float letter = 0f, float width = 0f)

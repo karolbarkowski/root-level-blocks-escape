@@ -12,6 +12,8 @@ namespace BlocksEscape
             public string name;
             public Rect uv;
             public Vector2 size; // in atlas pixels
+            public Rect frame;   // the places and paths of the first step: where in its layout, in units from the top left
+            public Vector2 front; // the middle of a place's front edge, there
             public float HeightPerWidth => size.y / size.x;
         }
 
