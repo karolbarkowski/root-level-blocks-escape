@@ -1,0 +1,669 @@
+{
+  "format": "block-puzzle/v2",
+  "rules": "grid-drag-drop/v1",
+  "seed": 0,
+  "board": {
+    "width": 9,
+    "height": 9,
+    "walls": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 0
+      },
+      {
+        "x": 2,
+        "y": 0
+      },
+      {
+        "x": 6,
+        "y": 0
+      },
+      {
+        "x": 7,
+        "y": 0
+      },
+      {
+        "x": 8,
+        "y": 0
+      },
+      {
+        "x": 0,
+        "y": 1
+      },
+      {
+        "x": 8,
+        "y": 1
+      },
+      {
+        "x": 0,
+        "y": 2
+      },
+      {
+        "x": 8,
+        "y": 2
+      },
+      {
+        "x": 0,
+        "y": 6
+      },
+      {
+        "x": 8,
+        "y": 6
+      },
+      {
+        "x": 0,
+        "y": 7
+      },
+      {
+        "x": 8,
+        "y": 7
+      },
+      {
+        "x": 0,
+        "y": 8
+      },
+      {
+        "x": 1,
+        "y": 8
+      },
+      {
+        "x": 2,
+        "y": 8
+      },
+      {
+        "x": 6,
+        "y": 8
+      },
+      {
+        "x": 7,
+        "y": 8
+      },
+      {
+        "x": 8,
+        "y": 8
+      }
+    ],
+    "gates": [
+      {
+        "id": "g1",
+        "side": "top",
+        "start": 3,
+        "length": 3,
+        "type": "pig",
+        "line": 0
+      },
+      {
+        "id": "g2",
+        "side": "left",
+        "start": 3,
+        "length": 3,
+        "type": "horse",
+        "line": 0
+      },
+      {
+        "id": "g3",
+        "side": "right",
+        "start": 3,
+        "length": 3,
+        "type": "cat",
+        "line": 8
+      },
+      {
+        "id": "g4",
+        "side": "bottom",
+        "start": 3,
+        "length": 3,
+        "type": "chicken",
+        "line": 8
+      }
+    ],
+    "boundaryMode": "enclosed"
+  },
+  "blocks": [
+    {
+      "id": "A",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 1,
+        "y": 1
+      },
+      "types": [
+        "chicken",
+        "pig"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "B",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 6,
+        "y": 1
+      },
+      "types": [
+        "chicken",
+        "pig"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "C",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 2,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 3,
+        "y": 2
+      },
+      "types": [
+        "chicken",
+        "pig"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "D",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 2
+        }
+      ],
+      "position": {
+        "x": 1,
+        "y": 3
+      },
+      "types": [
+        "cat",
+        "horse"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "E",
+      "shape": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 2
+        }
+      ],
+      "position": {
+        "x": 6,
+        "y": 3
+      },
+      "types": [
+        "horse",
+        "cat"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "F",
+      "shape": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 3,
+        "y": 5
+      },
+      "types": [
+        "pig",
+        "chicken"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "G",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 1,
+        "y": 6
+      },
+      "types": [
+        "pig",
+        "chicken"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "H",
+      "shape": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 6,
+        "y": 6
+      },
+      "types": [
+        "pig",
+        "chicken"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "X",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "position": {
+        "x": 4,
+        "y": 4
+      },
+      "types": [],
+      "axis": "free",
+      "frozenFor": 0
+    }
+  ],
+  "solution": [
+    {
+      "block": "A",
+      "to": {
+        "x": 2,
+        "y": 1
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 1,
+        "y": 2
+      }
+    },
+    {
+      "block": "X",
+      "to": {
+        "x": 5,
+        "y": 3
+      }
+    },
+    {
+      "block": "F",
+      "to": {
+        "x": 2,
+        "y": 3
+      }
+    },
+    {
+      "block": "E",
+      "to": {
+        "x": 2,
+        "y": 5
+      }
+    },
+    {
+      "block": "B",
+      "to": {
+        "x": 4,
+        "y": 6
+      }
+    },
+    {
+      "block": "B",
+      "to": {
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "block": "X",
+      "to": {
+        "x": 7,
+        "y": 3
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 4,
+        "y": 3
+      }
+    },
+    {
+      "block": "B",
+      "to": {
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "block": "A",
+      "to": {
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "block": "X",
+      "to": {
+        "x": 7,
+        "y": 2
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 5,
+        "y": 5
+      }
+    },
+    {
+      "block": "F",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "E",
+      "to": {
+        "x": 1,
+        "y": 4
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 3,
+        "y": 6
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 3,
+        "y": 4
+      }
+    },
+    {
+      "block": "X",
+      "to": {
+        "x": 5,
+        "y": 3
+      }
+    },
+    {
+      "block": "A",
+      "to": {
+        "x": 3,
+        "y": 6
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 5,
+        "y": 4
+      }
+    },
+    {
+      "block": "F",
+      "to": {
+        "x": 5,
+        "y": 1
+      }
+    },
+    {
+      "block": "A",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "H",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "H",
+      "to": {
+        "x": 3,
+        "y": 6
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "E",
+      "to": {
+        "x": 1,
+        "y": 3
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 5,
+        "y": 5
+      }
+    },
+    {
+      "block": "G",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "G",
+      "to": {
+        "x": 3,
+        "y": 6
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 3,
+        "y": 3
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 1,
+        "y": 6
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "block": "E",
+      "to": {
+        "x": 4,
+        "y": 4
+      }
+    },
+    {
+      "block": "C",
+      "to": {
+        "x": 3,
+        "y": 1
+      }
+    },
+    {
+      "block": "F",
+      "to": {
+        "x": 3,
+        "y": 6
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "block": "E",
+      "to": {
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "block": "D",
+      "to": {
+        "x": 1,
+        "y": 3
+      }
+    }
+  ],
+  "analysis": {
+    "recipe": "handmade",
+    "name": "clover",
+    "setupMoves": 22,
+    "deepestPhase": 5,
+    "phaseDepths": [
+      5,
+      3,
+      3,
+      1,
+      2,
+      2,
+      0,
+      0,
+      1,
+      1,
+      0,
+      2,
+      1,
+      0,
+      1,
+      0
+    ],
+    "solutionMoves": 38
+  }
+}
