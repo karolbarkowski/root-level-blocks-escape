@@ -119,7 +119,7 @@ To generate from this set, pass the folder: `node generate-all.mjs --layouts lay
 
 ### Building the game's level set
 
-The game currently ships 120 levels made with [`LevelDesigner`](LevelDesigner/README.md) (1-60 generated, 61-120 drawn by hand), 10 per field of the level map (`LevelMap`), which follows the number of levels. The curriculum below built the earlier 1,200-level set; exporting it again replaces them.
+The game ships 3,000 levels made with [`LevelDesigner`](LevelDesigner/README.md), 28 of them drawn by hand, in ten locations of 300 on the level map (`LevelMap`), which follows the number of levels. The first 30 of each location are free. The curriculum below built the earlier 1,200-level set; exporting it again replaces them.
 
 [`LevelGenerator/curriculum.json`](LevelGenerator/curriculum.json) defines both the generated level pools and the order they reach the game in:
 

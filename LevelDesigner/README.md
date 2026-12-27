@@ -10,7 +10,7 @@ dotnet LevelDesigner/bin/Release/net10.0/LevelDesigner.dll measure Game/BlocksEs
 
 - `--shapes all` includes the shapes of five cells and more (plus, U, 2×3, 3×3, ...), whose models are `BIG_SHAPES` in `Game/BlocksEscape/Blender/animals.py`; `--shapes game` leaves them out.
 - `--campaign true` follows the game's six sections: no specials, then arrows, frozen, layers and hay bales one section at a time, then all of them. Without it, specials are spread by difficulty.
-- Levels 1-60 of the game came from the command above, 61-120 are drawn by hand (see below). To replace them, swap the `.json` files in `Game/BlocksEscape/Assets/Levels`; Unity repacks them on import. The scene's `LevelMap` sets the levels per field (10 suits up to 1,000 levels, 30 up to 3,000; fields grow by themselves when more don't fit) and how many levels are free, which `FreeLevels` in `UnlockTestMenu.cs` repeats.
+- The game's 3,000 levels are a `--style neat --campaign true` run (see below) with 28 of the hand-drawn boards placed where their difficulty fits, and 29 weak or clashing levels swapped for ones from extra runs. To replace them, swap the `.json` files in `Game/BlocksEscape/Assets/Levels`; Unity repacks them on import. The scene's `LevelMap` sets the levels per location and how many of each are free, which `FreeLevels` in `UnlockTestMenu.cs` repeats.
 - Output is ordinary `block-puzzle/v2` JSON with a solution replayed by `BlockPuzzle.Core`, ordered from easy to hard. Runs are time-limited, so a seed doesn't reproduce a set exactly.
 
 ## Gate rules
@@ -24,13 +24,31 @@ The search narrows, regrows and closes gates while it moves the blocks (`Opening
 
 ## Levels drawn by hand
 
-`handmade/levels.txt` has 60 boards drawn as text, designed without the search. `compose` checks them (gate rules, known shapes, solvable) and writes level files; it never changes a drawing. The notation is explained in `Compose.cs`.
+`handmade/levels.txt` has 65 boards drawn as text, designed without the search. `compose` checks them (gate rules, known shapes, solvable) and writes level files; it never changes a drawing. The notation is explained in `Compose.cs`.
 
 ```powershell
 dotnet LevelDesigner/bin/Release/net10.0/LevelDesigner.dll compose LevelDesigner/handmade/levels.txt --out handmade-out --first 61
 ```
 
 Add `--moves true` to see the solutions.
+
+## The hand-drawn style
+
+`--style neat` generates boards in the style of the hand-drawn ones: tidy symmetrical outlines, one gate per type, mirrored blocks that want mirrored exits, two-layer blocks, and often a hay bale in the middle.
+
+```powershell
+dotnet LevelDesigner/bin/Release/net10.0/LevelDesigner.dll design --out neat --count 30 --shapes all --style neat --seed 101 --seconds 7 --states 40000 --min-score 90 --from 16 --to 70
+```
+
+`--from` and `--to` are the setup moves (moves that only clear the way) of the first and last level.
+
+No two levels of one run share a pen, not even mirrored or upside down, while the unused pens last. `NeatBoards.Pens` builds them all (4,797; the `pens` command counts them).
+
+With `--campaign true` the run is the whole game: ten locations, waves of ten levels with a breather after each peak, and `--to` as the setup moves of the hardest levels. Two-layer blocks come first (level 11), then hay bales, sleeping blocks and arrows with locations 2, 3 and 4. `--every`, `--start` and `--end` generate only part of it, as a sample:
+
+```powershell
+dotnet LevelDesigner/bin/Release/net10.0/LevelDesigner.dll design --out sample --count 3000 --campaign true --shapes all --style neat --seed 7 --seconds 5 --states 40000 --min-score 88 --to 50 --every 97
+```
 
 ## Why it is fast
 

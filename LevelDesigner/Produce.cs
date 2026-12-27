@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace BlockPuzzle.Design;
 
 public static class Produce
@@ -31,27 +33,89 @@ public static class Produce
             kinds.Contains("arrows") ? recipe == "lanes" ? 5 : 3 : 0, kinds.Contains("frozen") ? 2 : 0, kinds.Contains("layers") ? 2 : 0, kinds.Contains("neutral") ? 1 : 0);
     }
 
-    public static void Run(int count, int seed, string shapes, string output, double seconds, int threads, double minScore, bool campaign)
+    // The hand-drawn style. setup is the number of moves that only clear the way; kinds limits the specials.
+    public static Brief NeatBrief(Random r, string recipe, Pen pen, int setup, HashSet<string> kinds) =>
+        new(recipe, pen.Width, pen.Height, setup < 8 ? 3 : 4, setup, Math.Clamp((int)Math.Round(2.2 + .152 * setup), 1, (setup + 1) / 2), (setup < 10 ? .42 : .5) + r.NextDouble() * (setup < 10 ? .16 : .24), true,
+            kinds.Contains("arrows") ? 2 : 0, kinds.Contains("frozen") ? 2 : 0, kinds.Contains("layers") ? setup < 8 ? 4 : setup < 16 ? 8 : 12 : 0, kinds.Contains("neutral") ? 1 : 0, pen);
+
+    // One level of the whole game: ten locations that each start gentler than the last one ended. Every ten levels
+    // form a wave with a breather after each peak. Layers come first (level 11), then hay bales, sleepers and arrows
+    // with locations 2, 3 and 4; after that everything mixes. peak is the setup of the hardest levels.
+    private static readonly double[] Wave = [.5, .65, .8, .55, .75, .9, .6, .8, .95, 1.1];
+    public static (int Setup, HashSet<string> Specials) GameStep(Random r, int n, int count, int peak)
+    {
+        int per = Math.Max(1, count / 10), location = Math.Min(n / per, 9), at = n - location * per;
+        double within = at / (double)Math.Max(1, per - 1);
+        double rise = location == 0 ? .04 + .3 * within : .2 + .5 * location / 9 + .3 * within;
+        int setup = (int)Math.Round(Math.Clamp(1 + (peak - 1) * rise * Wave[at % 10], 1, peak));
+        var specials = new HashSet<string>(); string[] order = ["layers", "neutral", "frozen", "arrows"];
+        if (location > 0 || at >= 10) specials.Add("layers");
+        for (int k = 1; k < 4; k++)
+            if (location == k ? at < 10 || r.NextDouble() < .7 : location > k && r.NextDouble() < (k == 1 ? .55 : .3)) specials.Add(order[k]);
+        return (setup, specials);
+    }
+
+    // Every level gets a pen of its own: roomy pens for hard levels, small ones for easy levels, with some overlap.
+    // The pens left over are spares for levels whose own pen doesn't work out.
+    private static (Pen[] Dealt, List<Pen> Spare) DealPens(int seed, int[] setups)
+    {
+        var all = NeatBoards.Pens(seed); int count = setups.Length; var r = new Random(seed);
+        if (all.Count < count) throw new ArgumentException($"There are only {all.Count} different pens for {count} levels.");
+        var byLevel = Enumerable.Range(0, count).OrderBy(n => setups[n]).ToArray();
+        var sorted = all.Take(count).OrderBy(p => p.Cells + r.NextDouble() * 16).ToArray(); var dealt = new Pen[count];
+        for (int i = 0; i < count; i++) dealt[byLevel[i]] = sorted[i];
+        // The first levels get mirrored pens, which look the tidiest.
+        for (int n = 0; n < Math.Min(30, count); n++)
+        {
+            if (dealt[n].Symmetry == Symmetry.Mirror) continue;
+            int other = Enumerable.Range(30, Math.Max(0, count - 30)).Where(i => dealt[i].Symmetry == Symmetry.Mirror).DefaultIfEmpty(n).MinBy(i => Math.Abs(dealt[i].Cells - dealt[n].Cells));
+            (dealt[n], dealt[other]) = (dealt[other], dealt[n]);
+        }
+        return (dealt, all.Skip(count).ToList());
+    }
+
+    // The unused pen of the same symmetry closest in size, or the same pen again when none are left.
+    private static Pen TakeSpare(List<Pen> spare, Pen pen)
+    {
+        lock (spare)
+        {
+            if (spare.Count == 0) return pen;
+            var found = spare.MinBy(p => Math.Abs(p.Cells - pen.Cells) + (p.Symmetry == pen.Symmetry ? 0 : 100))!; spare.Remove(found); return found;
+        }
+    }
+
+    public static void Run(int count, int seed, string shapes, string output, double seconds, int threads, double minScore, bool campaign, bool neat = false, int states = 12000, int from = 12, int to = 45, int every = 1, int start = 1, int end = int.MaxValue)
     {
         Directory.CreateDirectory(output);
-        var recipes = Designer.RecipeNames.ToArray(); int done = 0, tries = 0; var watch = System.Diagnostics.Stopwatch.StartNew();
-        Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = threads }, n =>
+        var recipes = (neat ? Designer.NeatRecipeNames : Designer.RecipeNames).ToArray(); int done = 0, tries = 0; var watch = System.Diagnostics.Stopwatch.StartNew();
+        // Each level's target, known in advance so the pens can be dealt.
+        (int Setup, HashSet<string> Specials) Step(int n)
+        {
+            var r = new Random(seed * 7919 + n);
+            if (campaign) return GameStep(r, n, count, to);
+            var kinds = new[] { ("layers", 1.0), ("neutral", .7), ("frozen", .25), ("arrows", .2) }.Where(k => r.NextDouble() < k.Item2).Select(k => k.Item1).ToHashSet();
+            return (count == 1 ? to : from + (to - from) * n / (count - 1), kinds);
+        }
+        var steps = neat ? Enumerable.Range(0, count).Select(Step).ToArray() : [];
+        var (pens, spare) = neat ? DealPens(seed, steps.Select(s => s.Setup).ToArray()) : ([], []);
+        Parallel.ForEach(Partitioner.Create(Enumerable.Range(0, count).Where(n => n % every == 0 && n + 1 >= start && n + 1 <= end), EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = threads }, n =>
         {
             double d = count == 1 ? .5 : n / (double)(count - 1); string recipe = recipes[n % recipes.Length];
-            (Level Level, PhaseResult Result, double Score)? best = null; Brief? used = null;
+            (Level Level, PhaseResult Result, double Score)? best = null; Brief? used = null; var pen = neat ? pens[n] : null;
             for (int attempt = 0; attempt < 12 && (best == null || best.Value.Score < minScore); attempt++)
             {
                 Interlocked.Increment(ref tries);
+                if (neat && (attempt is 4 or 8)) pen = TakeSpare(spare, pen!);
                 var r = new Random(seed * 1000003 + n * 101 + attempt);
                 HashSet<string>? specials = null;
-                if (campaign) (d, specials) = CampaignStep(r, n, count);
-                var brief = BriefFor(r, recipe, d, shapes == "all", specials);
-                var made = new Designer(r, brief).Run(TimeSpan.FromSeconds(seconds), 12000);
+                if (campaign && !neat) (d, specials) = CampaignStep(r, n, count);
+                var brief = neat ? NeatBrief(r, recipe, pen!, steps[n].Setup, steps[n].Specials) : BriefFor(r, recipe, d, shapes == "all", specials);
+                var made = new Designer(r, brief).Run(TimeSpan.FromSeconds(seconds), states);
                 if (made != null && (best == null || made.Value.Score > best.Value.Score)) { best = made; used = brief; }
             }
             if (best == null) { Console.WriteLine($"{n}: nothing"); return; }
             var (level, _, score) = best.Value;
-            var result = PhaseSolver.Solve(level, 200000);
+            var result = PhaseSolver.Solve(level, Math.Max(200000, states));
             level = level with { Seed = seed * 1000 + n };
             level.Solution = Measure.Check(level, result);
             level.Analysis = new()

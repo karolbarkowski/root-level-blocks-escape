@@ -1,4 +1,4 @@
-Boards drawn by hand; Compose.cs explains the notation. Ten per section: plain, arrows, sleepers, layers, hay bales, everything.
+Boards drawn by hand; Compose.cs explains the notation. Ten per section: plain, arrows, sleepers, layers, hay bales, everything. The last five are the hardest.
 
 == hello
 ##ooo##
@@ -751,3 +751,67 @@ p.F...G.h
 #KK...LL#
 ##cc#ss##
 A:s B:o*3 C:c D:k>c E: F:h G:p>o H:o J:k I:h*9 K:h L:p
+
+== clover
+###ppp###
+#AA...BB#
+#A.CCC.B#
+oD..C..Ek
+oDD.X.EEk
+oD..F..Ek
+#G.FFF.H#
+#GG...HH#
+###hhh###
+A:h>p B:h>p C:h>p X: D:k>o E:o>k F:p>h G:p>h H:p>h
+
+== vault
+###ooo###
+#AAA.BBB#
+#A.....B#
+hA.EEE.Bp
+h...E...p
+hC..E..Dp
+#C.....D#
+#CCC.DDD#
+###kkk###
+A:p>h B:h>p C:p>o D:h>o E:k>o
+
+== totem
+###kkk###
+###BAC###
+###AAA###
+oDDD.EEEp
+oD.XXX.Ep
+#.FFXGG.#
+#H.F.G.I#
+###JJJ###
+###KJL###
+###...###
+###sss###
+A:s>k B:p C:o D:p>o E:o>p F:o>p G:p>o H:p I:o J:k>s K:p L:o X:
+
+== starfish
+###hhh###
+###FAG###
+##.AAA.##
+oJB...DKc
+oBB.C.DDc
+oLB...DMc
+##.EEE.##
+###HEI###
+###kkk###
+A:k>h B:c>o C: D:o>c E:h>k F:o G:c H:o I:c J:h K:h L:k M:k
+
+== millstone
+##pp#kk##
+#AAA.BBB#
+#A.C.D.B#
+#.CC.DD.#
+oE..F..Gh
+oEEFFFGGh
+oE..F..Gh
+#.HH.II.#
+#JH...IK#
+#JJ...KK#
+##cc#ss##
+A:h>o B:o>h C:k>c D:p>s F: E:h>o G:o>h H:s>p I:c>k J:k>c K:p>s

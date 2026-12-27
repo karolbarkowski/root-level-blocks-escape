@@ -4,7 +4,10 @@ namespace BlockPuzzle.Design;
 
 // What one level should be like. The recipe decides its look, the targets decide how it plays.
 public sealed record Brief(string Recipe, int Width, int Height, int Types, int Setup, int Deepest, double Coverage,
-    bool AllShapes, int Arrows, int Frozen, int Layers, int Neutral);
+    bool AllShapes, int Arrows, int Frozen, int Layers, int Neutral, Pen? Pen = null)
+{
+    public bool Neat => Pen != null; // the hand-drawn style
+}
 
 public sealed class Item
 {
@@ -24,6 +27,7 @@ public sealed class Designer(Random r, Brief brief)
     private Opening opening = null!; // of the candidate being changed or judged
     private string[] types = null!; private double[] weights = null!;
     private int hero = -1;
+    private Dictionary<string, string>? typeImages; // neat boards only: a block's mirror image wants the mirrored exits
 
     private static readonly Dictionary<string, (Symmetry[] Symmetry, string[] Outlines, double WideGates, Dictionary<string, double> Shapes)> Recipes = new()
     {
@@ -36,21 +40,40 @@ public sealed class Designer(Random r, Brief brief)
         ["jigsaw"] = ([Symmetry.None], ["rect", "corners", "steps", "waist", "shoulders", "pillar"], .85, new() { ["Corner"] = 3, ["L"] = 3, ["S"] = 3, ["T"] = 2, ["U"] = 1.5, ["Plus"] = 1, ["BigT"] = 1, ["LongL"] = 1, ["1x1"] = 1.2, ["2x1"] = 1.5, ["P"] = 1 }),
         ["lanes"] = ([Symmetry.None, Symmetry.Turn], ["rect", "fingers", "corners", "pillar"], .4, new() { ["2x1"] = 3, ["3x1"] = 3, ["4x1"] = 1.2, ["1x1"] = 1, ["Corner"] = 1.5, ["2x2"] = 1, ["L"] = 1, ["LongL"] = 1.5, ["2x3"] = .7 })
     };
+    // In the style of the hand-drawn levels (see NeatBoards). Tall shapes matter: they can't turn, so passing each other takes room.
+    private static readonly Dictionary<string, Dictionary<string, double>> NeatRecipes = new()
+    {
+        ["vault"] = new() { ["BigCorner"] = 3, ["L"] = 2, ["T"] = 1, ["BigT"] = 1, ["Corner"] = 1, ["1x1"] = 1, ["LongL"] = 1, ["U"] = .7 },
+        ["starfish"] = new() { ["T"] = 4, ["1x1"] = 2, ["Corner"] = 1, ["2x1"] = 1, ["Plus"] = .6 },
+        ["totem"] = new() { ["L"] = 3, ["Corner"] = 2, ["T"] = 2, ["1x1"] = 1.2, ["P"] = .7 },
+        ["millstone"] = new() { ["L"] = 3, ["Corner"] = 3, ["T"] = 2, ["S"] = 1.5, ["2x1"] = .7, ["2x2"] = .7 },
+        ["clover"] = new() { ["T"] = 3, ["Corner"] = 3, ["L"] = 1, ["3x1"] = 1, ["1x1"] = .7, ["2x2"] = 1, ["P"] = 1 }
+    };
+    public static IReadOnlyCollection<string> NeatRecipeNames => NeatRecipes.Keys;
     public static IReadOnlyCollection<string> RecipeNames => Recipes.Keys;
     public Symmetry Chosen => symmetry;
 
     public (Level Level, PhaseResult Result, double Score)? Run(TimeSpan budget, int searchStates)
     {
-        var recipe = Recipes[brief.Recipe];
-        symmetry = recipe.Symmetry[r.Next(recipe.Symmetry.Length)];
-        Layout? drawn = null;
-        for (int i = 0; i < 200 && drawn == null; i++)
-            drawn = Boards.Draw(r, brief.Width, brief.Height, symmetry, OutlineFor(recipe.Outlines), brief.Types, recipe.WideGates);
+        Layout? drawn = null; Dictionary<string, double> shapes;
+        if (brief.Neat)
+        {
+            shapes = NeatRecipes[brief.Recipe]; symmetry = brief.Pen!.Symmetry;
+            for (int i = 0; i < 300 && drawn == null; i++) drawn = NeatBoards.Draw(r, brief.Pen);
+            if (drawn != null) typeImages = NeatBoards.TypeImages(drawn, symmetry);
+        }
+        else
+        {
+            var recipe = Recipes[brief.Recipe]; shapes = recipe.Shapes;
+            symmetry = recipe.Symmetry[r.Next(recipe.Symmetry.Length)];
+            for (int i = 0; i < 200 && drawn == null; i++)
+                drawn = Boards.Draw(r, brief.Width, brief.Height, symmetry, OutlineFor(recipe.Outlines), brief.Types, recipe.WideGates);
+        }
         if (drawn == null) return null;
         board = drawn; floor = new Geometry(board).Floor; floorCount = floor.Count(f => f);
         solver = new(board.Width, board.Height); types = board.Gates.Select(g => g.Type).Distinct().ToArray();
         tables = new ShapeTable?[Shapes.All.Length];
-        weights = Shapes.All.Select(s => (brief.AllShapes || s.Game) && recipe.Shapes.TryGetValue(s.Name, out var w) ? w / Shapes.All.Count(o => o.Name == s.Name) : 0).ToArray();
+        weights = Shapes.All.Select(s => (brief.AllShapes || s.Game) && shapes.TryGetValue(s.Name, out var w) ? w / Shapes.All.Count(o => o.Name == s.Name) : 0).ToArray();
 
         opening = new(board, floor, symmetry);
         var items = Fill(); if (items == null) return null;
@@ -112,8 +135,19 @@ public sealed class Designer(Random r, Brief brief)
         var (s2, p2) = Image(shape, pos); var m2 = Table(s2).Masks[p2];
         if (m2 == m) { item.Mate = items.Count; items.Add(item); return true; }
         if (m2 == 0 || (m2 & (used | m)) != 0) return false;
-        var mate = Make(s2, p2, mateLike); if (mate == null) return false;
+        var mate = typeImages == null ? Make(s2, p2, mateLike) : ImageOf(item, s2, p2); if (mate == null) return false;
         item.Mate = items.Count + 1; mate.Mate = items.Count; items.Add(item); items.Add(mate); return true;
+    }
+
+    private Item ImageOf(Item i, int shape, int pos) => new() { Shape = shape, Pos = pos, Types = i.Types.Select(t => typeImages![t]).ToArray(), Axis = i.Axis, FrozenFor = i.FrozenFor };
+    // Carries a change of one block over to its mirror image.
+    private List<Item> Mirrored(List<Item> items, params Item[] changed)
+    {
+        if (typeImages != null) foreach (var i in changed) if (i.Mate >= 0 && items[i.Mate] != i)
+        {
+            var image = ImageOf(i, items[i.Mate].Shape, items[i.Mate].Pos); image.Mate = items.IndexOf(i); items[i.Mate] = image;
+        }
+        return items;
     }
 
     private int RandomShape()
@@ -136,6 +170,17 @@ public sealed class Designer(Random r, Brief brief)
                 var s = options[r.Next(options.Length)];
                 int y = (board.Height - s.H) / 2 + r.Next(-1, 2);
                 if (!Place(items, s.Index, y * board.Width + (board.Width - s.W) / 2)) continue;
+                hero = 0;
+            }
+            if (brief is { Neat: true, Neutral: > 0 } && floor[board.Height / 2 * board.Width + board.Width / 2])
+            {
+                // A hay bale in the very middle keeps the board tight to the end.
+                string[] names = ["Plus", "T", "1x1", "2x1", "3x1", "2x2", "1x1", "Plus"];
+                var options = Shapes.All.Where(s => s.Name == names[r.Next(names.Length)] && (symmetry == Symmetry.Mirror ? s.MirrorX : s.Turn180) == s.Index
+                    && (board.Width - s.W) % 2 == 0 && (symmetry == Symmetry.Mirror || (board.Height - s.H) % 2 == 0)).ToArray();
+                if (options.Length == 0) continue;
+                var s = options[r.Next(options.Length)];
+                if (!Place(items, s.Index, (board.Height - s.H) / 2 * board.Width + (board.Width - s.W) / 2, new Item())) continue;
                 hero = 0;
             }
             for (int tries = 0; tries < 900 && Coverage(items) < brief.Coverage; tries++)
@@ -196,40 +241,41 @@ public sealed class Designer(Random r, Brief brief)
         }
         if (kind < .58) { if (index == hero || items.Count < 5) return null; Remove(items, index); return items; }
         if (kind < .66) { for (int i = 0; i < 12; i++) if (Place(items, RandomShape(), r.Next(floor.Length))) return items; return null; }
-        if (kind < .78) { if (item.Types.Length != 1 || PickType(item.Shape, item.Axis, item.Types[0]) is not string t) return null; item.Types = [t]; return items; }
+        if (kind < .78) { if (item.Types.Length != 1 || PickType(item.Shape, item.Axis, item.Types[0]) is not string t) return null; item.Types = [t]; return Mirrored(items, item); }
         if (kind < .88) // swap two blocks' types
         {
             var other = items[r.Next(items.Count)];
             if (other == item || item.Types.Length == 0 || other.Types.Length == 0 || item.Types[0] == other.Types[0] || !CanLeave(item, other.Types) || !CanLeave(other, item.Types)) return null;
-            (item.Types, other.Types) = (other.Types, item.Types); return items;
+            if (typeImages != null && item.Mate == items.IndexOf(other)) return null;
+            (item.Types, other.Types) = (other.Types, item.Types); return Mirrored(items, item, other);
         }
         // Specials: at most as many as the brief allows, and Evaluate only rewards the ones that matter.
         if (kind < .92)
         {
-            if (brief.Arrows == 0) return null;
+            if (brief.Arrows == 0 || brief.Neat && item.Types.Length == 0) return null;
             if (item.Axis != Axis.Free) item.Axis = Axis.Free;
             else
             {
                 if (Shapes.All[item.Shape].Area == 1 && r.Next(3) > 0) return null;
                 item.Axis = r.Next(2) == 0 ? Axis.Horizontal : Axis.Vertical;
             }
-            return CanLeave(item, item.Types) ? items : null;
+            return CanLeave(item, item.Types) ? Mirrored(items, item) : null;
         }
         if (kind < .95)
         {
-            if (brief.Frozen == 0) return null;
-            item.FrozenFor = item.FrozenFor > 0 && r.Next(2) == 0 ? 0 : r.Next(2, Math.Max(3, items.Count * 2 / 3)); return items;
+            if (brief.Frozen == 0 || brief.Neat && item.Types.Length == 0) return null;
+            item.FrozenFor = item.FrozenFor > 0 && r.Next(2) == 0 ? 0 : r.Next(2, Math.Max(3, items.Count * 2 / 3)); return Mirrored(items, item);
         }
-        if (kind < .98)
+        if (kind < .98 || typeImages != null && kind < .99)
         {
             if (brief.Layers == 0 || item.Types.Length == 0) return null;
             if (item.Types.Length > 1) item.Types = item.Types[1..];
             else if (PickType(item.Shape, item.Axis, item.Types[0]) is string outer) item.Types = [outer, .. item.Types];
-            return items;
+            return Mirrored(items, item);
         }
         if (brief.Neutral == 0 || index == hero) return null;
         item.Types = item.Types.Length == 0 ? PickType(item.Shape, item.Axis) is string n ? [n] : [] : [];
-        return items;
+        return Mirrored(items, item);
     }
     private static Item Plain(Item i) => new() { Shape = i.Shape, Types = i.Types };
     private bool CanLeave(Item i, string[] t) => t.All(x => Exits(i.Shape, x, i.Axis).Length > 0);
@@ -245,20 +291,23 @@ public sealed class Designer(Random r, Brief brief)
         int problems = Rules.Problems(opening.Board, items.Select((i, n) => (i.Pos, Shapes.All[i.Shape].W, Shapes.All[i.Shape].H, pieces[n].Exits)).ToArray()).Count;
         looks -= 5 * problems;
         var outer = items.Where(i => i.Types.Length > 0).GroupBy(i => i.Types[0]).ToDictionary(g => g.Key, g => g.Count());
-        looks -= 5 * types.Count(t => !outer.ContainsKey(t));
+        looks -= 5 * types.Count(t => brief.Neat ? !items.Any(i => i.Types.Contains(t)) : !outer.ContainsKey(t));
+        // Closing gates can leave a board with two or three animals only, which looks dull.
+        if (brief.Neat) looks -= 12 * Math.Max(0, brief.Types - items.SelectMany(i => i.Types).Distinct().Count());
+        if (brief.Neat) looks -= 3 * Math.Max(0, brief.Layers / 2 - layered); // blocks that cross the board twice carry the difficulty
         // Share of the covered area, so one type can't take over with a few big blocks either.
         looks -= 3 * Math.Max(0, outer.Values.DefaultIfEmpty(0).Max() - 1 - (double)items.Count / types.Length);
         double top = items.Where(i => i.Types.Length > 0).GroupBy(i => i.Types[0]).Select(g => g.Sum(i => Shapes.All[i.Shape].Area)).DefaultIfEmpty(0).Max() / (double)items.Sum(i => Shapes.All[i.Shape].Area);
         looks -= 60 * Math.Max(0, top - 1.0 / types.Length - .12);
         // With the big shapes available, a board without one looks bitty; more than half of them can hardly move.
         int big = items.Count(i => Shapes.All[i.Shape].Area > 4);
-        if (brief.AllShapes) looks -= big == 0 ? 8 : 20 * Math.Max(0, big / (double)items.Count - .5);
+        if (brief is { AllShapes: true, Neat: false }) looks -= big == 0 ? 8 : 20 * Math.Max(0, big / (double)items.Count - .5);
         looks -= 40 * Math.Max(0, brief.Coverage - .06 - coverage);
         looks -= 30 * Math.Max(0, items.Count(i => Shapes.All[i.Shape].Area > 1 && Shapes.All[i.Shape].Bar) / (double)items.Count - (brief.Recipe == "lanes" ? .75 : .4));
         looks -= 30 * Math.Max(0, items.Count(i => Shapes.All[i.Shape].Area == 1) / (double)items.Count - .22);
         // Neighbours of one type read as a blob and tend to leave together.
         for (int a = 0; a < items.Count; a++) for (int b = a + 1; b < items.Count; b++)
-            if (items[a].Types.Length > 0 && items[b].Types.Length > 0 && items[a].Types[0] == items[b].Types[0] && Touch(Mask(items[a]), Mask(items[b]))) looks -= 3;
+            if (items[a].Types.Length > 0 && items[b].Types.Length > 0 && items[a].Types[0] == items[b].Types[0] && Touch(Mask(items[a]), Mask(items[b]))) looks -= brief.Neat ? 8 : 3;
         // An allowed special that isn't used costs nothing; the brief asks for at least one of each kind it lists.
         looks -= 6 * ((brief.Arrows > 0 && arrows == 0 ? 1 : 0) + (brief.Frozen > 0 && frozen == 0 ? 1 : 0) + (brief.Layers > 0 && layered == 0 ? 1 : 0) + (brief.Neutral > 0 && neutral == 0 ? 1 : 0));
         if (!result.Solved) return (-60 + 60.0 * result.Events / Math.Max(1, result.TotalLayers) + looks, result, false);
