@@ -194,7 +194,11 @@ namespace BlocksEscape.EditorTools
 
         // Only the level map's texture, after its pictures changed.
         [MenuItem("Blocks Escape/Pack Level Map")]
-        public static void PackMap() => MapArtSetup.Build((path, size) => Import(path, size, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Clamp));
+        public static void PackMap()
+        {
+            Import(Pictures + "/MeadowPlain.png", 4096, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Repeat);
+            MapArtSetup.Build((path, size) => Import(path, size, TextureImporterFormat.ASTC_5x5, TextureWrapMode.Clamp));
+        }
 
         // Puts a picture in place of a menu prop's old model; the root keeps its components and what scenes changed on it.
         static void Restyle(string prop, string picture, int order, bool button, Vector3 textAt = default, float letter = 0f, float width = 0f)
