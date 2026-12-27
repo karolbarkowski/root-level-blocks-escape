@@ -105,19 +105,21 @@ namespace BlocksEscape.EditorTools
             status.FindProperty("facelessMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>(Materials + "/Farm_Faceless.mat");
             status.ApplyModifiedPropertiesWithoutUndo();
 
-            // A post plus eight rail arms (clockwise from +Z), enabled per cell by WallCell.Connect.
+            // A post plus four rail arms (clockwise from +Z), set up per piece by WallCell.Connect.
             var wall = new GameObject("Wall");
-            Model("FencePost", clay).transform.SetParent(wall.transform, false);
+            var post = Model("FencePost", clay);
+            post.transform.SetParent(wall.transform, false);
             var arms = new List<Object>();
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 4; i++)
             {
-                var arm = Model(i % 2 == 0 ? "FenceRail" : "FenceRailDiag", clay);
-                arm.name = $"Arm {i * 45}";
+                var arm = Model("FenceRail", clay);
+                arm.name = $"Arm {i * 90}";
                 arm.transform.SetParent(wall.transform, false);
-                arm.transform.localRotation = Quaternion.Euler(0f, i * 45f, 0f);
+                arm.transform.localRotation = Quaternion.Euler(0f, i * 90f, 0f);
                 arms.Add(arm);
             }
             var so = new SerializedObject(wall.AddComponent<WallCell>());
+            so.FindProperty("post").objectReferenceValue = post;
             SetArray(so.FindProperty("arms"), arms);
             so.ApplyModifiedPropertiesWithoutUndo();
             Save(wall, Blocks);
@@ -342,7 +344,7 @@ namespace BlocksEscape.EditorTools
                 if (picture is not ("Plank" or "ArrowLeft" or "Title" or "Sign")) continue;
                 float size = Info(picture).size;
                 if (picture is "Title" or "Sign") Set(anchor, ("viewportPoint", new Vector2(Info(picture).u, Info(picture).v)));
-                if (anchor.name == "Back Button") Set(anchor, ("viewportPoint", new Vector2(0.5f, 0.768f)));
+                if (anchor.name == "Back Button") Set(anchor, ("viewportPoint", new Vector2(0.5f, 0.178f)));
                 if (anchor.name == "My Level") size *= 1.1f;
                 if (anchor.transform.parent.name == "Main Page") size *= 1.2f;
                 if (anchor.name == "Next Field")

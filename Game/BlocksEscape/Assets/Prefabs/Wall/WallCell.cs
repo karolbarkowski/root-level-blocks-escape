@@ -1,45 +1,39 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace BlocksEscape
 {
-    // One wall cell, drawn as a fence: a post on the cell centre and rail arms that lead to the neighbouring
-    // barriers (walls and gate cells), so a level's outline reads as one continuous fence. A diagonal arm closes
-    // a step in the outline where no straight neighbour already does; a line end continues straight through its cell.
+    // One piece of the fence: a post and the rail arms that lead halfway to the neighbouring posts (FenceOutline).
     [DisallowMultipleComponent]
     public sealed class WallCell : MonoBehaviour
     {
-        // Level directions (x right, y down) of the arms, clockwise from the top (+Z): N, NE, E, SE, S, SW, W, NW.
-        static readonly Vector2Int[] Directions =
+        const float ArmLength = 0.5f; // of the rail model, in cells
+
+        [SerializeField] GameObject post;
+        [SerializeField] GameObject[] arms = new GameObject[4]; // clockwise from the top (+Z)
+
+        // The rails' ends seen from the post, in level directions (x right, y down); zero for no rail.
+        public Vector2 ArmA { get; private set; }
+        public Vector2 ArmB { get; private set; }
+
+        public void Connect(FenceOutline.Piece piece)
         {
-            new(0, -1), new(1, -1), new(1, 0), new(1, 1), new(0, 1), new(-1, 1), new(-1, 0), new(-1, -1),
-        };
+            ArmA = piece.ArmA;
+            ArmB = piece.ArmB;
+            post.SetActive(piece.Post);
+            Board.RecordPrefabInstanceChanges(post);
+            Arm(0, -ArmA.y, -ArmB.y);
+            Arm(1, ArmA.x, ArmB.x);
+            Arm(2, ArmA.y, ArmB.y);
+            Arm(3, -ArmA.x, -ArmB.x);
+        }
 
-        [SerializeField] GameObject[] arms = new GameObject[8]; // in Directions order
-
-        public void Connect(Vector2Int cell, ICollection<Vector2Int> barriers)
+        void Arm(int i, float a, float b)
         {
-            var on = new bool[8];
-            int count = 0;
-            for (int i = 0; i < 8; i++)
-            {
-                var d = Directions[i];
-                if (!barriers.Contains(cell + d)) continue;
-                bool diagonal = d.x != 0 && d.y != 0;
-                if (diagonal && (barriers.Contains(cell + new Vector2Int(d.x, 0)) || barriers.Contains(cell + new Vector2Int(0, d.y))))
-                    continue; // the straight arms already close this corner
-                on[i] = true;
-                count++;
-            }
-            if (count == 0) on[2] = on[6] = true; // a lone wall: a short east-west fence
-            else if (count == 1) on[(System.Array.IndexOf(on, true) + 4) % 8] = true;
-
-            for (int i = 0; i < 8; i++)
-            {
-                if (arms[i] == null) continue;
-                arms[i].SetActive(on[i]);
-                Board.RecordPrefabInstanceChanges(arms[i]);
-            }
+            float length = Mathf.Max(a, b);
+            arms[i].SetActive(length > 0.001f);
+            if (length > 0.001f) arms[i].transform.localScale = new Vector3(1f, 1f, length / ArmLength);
+            Board.RecordPrefabInstanceChanges(arms[i]);
+            Board.RecordPrefabInstanceChanges(arms[i].transform);
         }
     }
 }

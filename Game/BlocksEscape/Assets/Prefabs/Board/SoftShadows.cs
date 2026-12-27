@@ -33,10 +33,15 @@ namespace BlocksEscape
             _shadows.Clear();
             _root = new GameObject("Soft Shadows").transform;
             _root.SetParent(transform, false);
-            var cells = new HashSet<Vector2Int>();
-            foreach (var w in GetComponentsInChildren<WallCell>()) cells.Add(CellOf(w.transform));
-            foreach (var g in GetComponentsInChildren<GateCell>()) cells.Add(CellOf(g.transform));
-            var fence = Make(FenceMesh(cells), "Fence");
+            var boxes = new List<Rect>();
+            foreach (var w in GetComponentsInChildren<WallCell>())
+            {
+                var p = PointOf(w.transform);
+                foreach (var arm in new[] { w.ArmA, w.ArmB })
+                    if (arm != Vector2.zero) boxes.Add(Around(p, p + new Vector2(arm.x, -arm.y), 0.10f));
+            }
+            foreach (var g in GetComponentsInChildren<GateCell>()) boxes.Add(Around(PointOf(g.transform), PointOf(g.transform), 0.42f));
+            var fence = Make(Grid(boxes, new Vector2(0.14f, -0.12f), 0.62f, 0.42f), "Fence");
             fence.localPosition = Vector3.up * 0.004f;
             _fence = fence.GetComponent<MeshRenderer>();
             _fenceFade ??= new MaterialPropertyBlock();
@@ -44,7 +49,15 @@ namespace BlocksEscape
             _floor = _board.Content != null ? _board.Content.Find(Board.FloorName) : null;
         }
 
-        Vector2Int CellOf(Transform t) { var p = transform.InverseTransformPoint(t.position); return new Vector2Int(Mathf.RoundToInt(p.x / GridUnits.CellSize - 0.5f), Mathf.RoundToInt(p.z / GridUnits.CellSize - 0.5f)); }
+        // In cells, x right and z up the board.
+        Vector2 PointOf(Transform t) { var p = transform.InverseTransformPoint(t.position); return new Vector2(p.x, p.z) / GridUnits.CellSize; }
+
+        // The box around the line from a to b.
+        static Rect Around(Vector2 a, Vector2 b, float half)
+        {
+            var min = Vector2.Min(a, b) - Vector2.one * half;
+            return new Rect(min, Vector2.Max(a, b) + Vector2.one * half - min);
+        }
 
         Transform Make(Mesh mesh, string name)
         {
@@ -96,25 +109,30 @@ namespace BlocksEscape
                 rects.Add(new Vector2(Mathf.Round(v.x), Mathf.Round(v.z)));
                 key.Append(rects[^1]);
             }
-            if (!_meshes.TryGetValue(key.ToString(), out var mesh)) _meshes[key.ToString()] = mesh = Grid(rects, 0.42f, offset, softness, strength);
+            if (!_meshes.TryGetValue(key.ToString(), out var mesh)) _meshes[key.ToString()] = mesh = Grid(CellBoxes(rects, 0.42f), offset, softness, strength);
             return mesh;
         }
 
-        Mesh FenceMesh(HashSet<Vector2Int> cells)
+        // A box per cell, joined along neighbouring cells.
+        static List<Rect> CellBoxes(List<Vector2> cells, float half)
         {
-            var points = new List<Vector2>();
-            foreach (var c in cells) points.Add(new Vector2(c.x + 0.5f, c.y + 0.5f));
-            return Grid(points, 0.10f, new Vector2(0.14f, -0.12f), 0.62f, 0.42f, cells);
+            var boxes = new List<Rect>();
+            foreach (var c in cells)
+            {
+                boxes.Add(Around(c, c, half));
+                foreach (var n in new[] { Vector2.right, Vector2.up })
+                    if (cells.Contains(c + n)) boxes.Add(Around(c, c + n, half));
+            }
+            return boxes;
         }
 
-        // A fine grid over the cells; darkness falls off with the distance to the nearest cell's square. With a fence, the
-        // squares are joined along neighbouring cells.
-        static Mesh Grid(List<Vector2> cells, float half, Vector2 shift, float soft, float strength, HashSet<Vector2Int> fence = null)
+        // A fine grid over the boxes; darkness falls off with the distance to the nearest one.
+        static Mesh Grid(List<Rect> boxes, Vector2 shift, float soft, float strength)
         {
             const float step = 0.125f;
             var min = new Vector2(1e9f, 1e9f); var max = -min;
-            foreach (var c in cells) { min = Vector2.Min(min, c); max = Vector2.Max(max, c); }
-            min += shift - Vector2.one * (half + soft + step); max += shift + Vector2.one * (half + soft + step);
+            foreach (var b in boxes) { min = Vector2.Min(min, b.min); max = Vector2.Max(max, b.max); }
+            min += shift - Vector2.one * (soft + step); max += shift + Vector2.one * (soft + step);
             int w = Mathf.CeilToInt((max.x - min.x) / step) + 1, h = Mathf.CeilToInt((max.y - min.y) / step) + 1;
             var alpha = new float[w * h];
             for (int y = 0; y < h; y++)
@@ -122,13 +140,10 @@ namespace BlocksEscape
             {
                 var p = min + new Vector2(x, y) * step - shift;
                 float d = 1e9f;
-                foreach (var c in cells)
+                foreach (var b in boxes)
                 {
-                    if (Mathf.Abs(c.x - p.x) > 2f || Mathf.Abs(c.y - p.y) > 2f) continue;
-                    d = Mathf.Min(d, Box(p - c, half, half));
-                    foreach (var n in new[] { Vector2.right, Vector2.up })
-                        if (fence != null ? fence.Contains(new Vector2Int(Mathf.FloorToInt(c.x + n.x), Mathf.FloorToInt(c.y + n.y))) : cells.Contains(c + n))
-                            d = Mathf.Min(d, Box(p - c - n * 0.5f, n.x > 0 ? 0.5f + half : half, n.y > 0 ? 0.5f + half : half));
+                    if (p.x < b.xMin - soft || p.x > b.xMax + soft || p.y < b.yMin - soft || p.y > b.yMax + soft) continue;
+                    d = Mathf.Min(d, Box(p - b.center, b.width * 0.5f, b.height * 0.5f));
                 }
                 float t = Mathf.Clamp01(1f - (d + soft * 0.35f) / soft);
                 alpha[y * w + x] = t * t * (3f - 2f * t) * strength;

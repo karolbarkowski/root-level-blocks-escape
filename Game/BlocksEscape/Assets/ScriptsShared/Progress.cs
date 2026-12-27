@@ -63,25 +63,30 @@ namespace BlocksEscape
         public static bool HasStarted => LastPlayed >= 0;
 
         // Where Continue goes: back to the last level played if it is unsolved, otherwise the first unsolved level after
-        // it (wrapping around to the start). With every level solved, the one after the last played.
-        public static int ContinueLevel(int levelCount)
+        // it (wrapping around to the start). With every level solved, the one after the last played. Only levels that are open
+        // count, when given.
+        public static int ContinueLevel(int levelCount, Func<int, bool> open = null)
         {
             if (levelCount <= 0) return -1;
             int last = Mathf.Clamp(LastPlayed, 0, levelCount - 1);
-            if (!IsSolved(last)) return last;
+            bool Open(int level) => open == null || open(level);
+            if (!IsSolved(last) && Open(last)) return last;
+            int following = -1;
             for (int step = 1; step < levelCount; step++)
             {
                 int i = (last + step) % levelCount;
+                if (!Open(i)) continue;
                 if (!IsSolved(i)) return i;
+                if (following < 0) following = i;
             }
-            return (last + 1) % levelCount;
+            return following < 0 ? last : following;
         }
 
-        // Whether every level below levelCount is solved.
-        public static bool AllSolved(int levelCount)
+        // Whether every level below levelCount is solved, or every open one when that is given.
+        public static bool AllSolved(int levelCount, Func<int, bool> open = null)
         {
             for (int i = 0; i < levelCount; i++)
-                if (!IsSolved(i)) return false;
+                if (!IsSolved(i) && (open == null || open(i))) return false;
             return true;
         }
 

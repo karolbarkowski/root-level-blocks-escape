@@ -1,5 +1,7 @@
 # Monetisation: free Meadow, one-time unlock for the rest
 
+**Changed on 2026-12-27:** the game has 3,000 levels in ten locations, and the first 30 levels of every location are free (300 in all, `freeLevelsPerRegion` on `LevelMap`); every location is open. While locked, Continue and the next level skip the locked ones, so level 301 follows level 30, and the unlock screen opens from a locked level or once all free ones are solved. How to guide free players through the locations is still to be designed. Where the text below speaks of a free Meadow, 200 or 1,200 levels, this replaces it.
+
 Agreed with the developer on 2026-10-15. Status (2026-10-16): code written and tested in the editor with the fake store (locked planks, unlock screen from a locked section and from Continue, Cancel, successful Buy → continues into the section, unsolved Meadow levels come before the unlock screen). Not tested: purchase failure (needs the `IAP_FAKE_STORE_DEVELOPER_USER` define), pending payment, and anything on a phone. `com.unity.purchasing` 5.4.4 in the manifest; `Assets/ScriptsShared/Entitlements.cs` (store, cache, purchase states); gating and the unlock screen in `GameFlow` (built at runtime from copies of the main menu planks); locked sections read "LOCKED" on their planks (the Blender lock badge is still to do); test menu items under "Blocks Escape/Testing"; `privacy-policy.md` updated. Still to do: compile + fake-store tests, lock badge, `listing.md`, `play-console-checklist.md`.
 
 ## Goal

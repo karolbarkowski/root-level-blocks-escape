@@ -57,8 +57,8 @@ namespace BlocksEscape
         [Header("Size")]
         [Tooltip("Levels on a region's trail, in thirties; more than ten regions can hold makes them longer.")]
         [SerializeField, Min(30)] int levelsPerRegion = 300;
-        [Tooltip("Levels that can be played without the unlock.")]
-        [SerializeField, Min(1)] int freeLevels = 10;
+        [Tooltip("Levels at the start of every region that can be played without the unlock.")]
+        [SerializeField, Min(1)] int freeLevelsPerRegion = 30;
 
         [Header("Movement")]
         [SerializeField, Min(0.05f)] float zoomTime = 0.42f;
@@ -133,15 +133,23 @@ namespace BlocksEscape
         // Reacts to taps and drags while true; GameFlow turns it off during switches.
         public bool Interactive { get; set; }
 
-        public int FreeLevels => freeLevels;
+        // Levels that can be played without the unlock, in all regions together.
+        public int FreeLevels
+        {
+            get
+            {
+                int free = 0;
+                for (int r = 0; r < _regions; r++) free += Mathf.Min(freeLevelsPerRegion, LevelsInRegion(r));
+                return free;
+            }
+        }
         public int RegionCount => _regions;
         public View CurrentView => _view;
         public int CurrentRegion => _region;
         public float Scroll => _scroll;
         public View FirstView => _regions > 1 ? View.Countryside : View.Trail;
         public int RegionOf(int level) => Mathf.Clamp(level / _perRegion, 0, _regions - 1);
-        public bool IsLevelLocked(int level) => !Entitlements.IsUnlocked && level >= freeLevels;
-        public bool IsRegionLocked(int region) => IsLevelLocked(region * _perRegion);
+        public bool IsLevelLocked(int level) => !Entitlements.IsUnlocked && level - RegionOf(level) * _perRegion >= freeLevelsPerRegion;
 
         // The sign's words for a step of the map.
         public string Caption(View view, int region) => view == View.Trail && _regions > 1 ? Regions[region].name : "PICK LEVEL";
@@ -600,7 +608,7 @@ namespace BlocksEscape
             {
                 var place = _now[PlaceAt(r)];
                 float scale = countryside ? Reveal(r) * (_pressed == r ? 0.95f : 1f) : 1f;
-                if (place.a > 0.01f && scale > 0.01f) Add(_places[r], place.Scaled(scale, place.Center), IsRegionLocked(r) ? new Color(0.70f, 0.74f, 0.70f) : Color.white);
+                if (place.a > 0.01f && scale > 0.01f) Add(_places[r], place.Scaled(scale, place.Center), Color.white);
             }
             if (_shown && countryside) for (int r = 0; r < _regions; r++) DrawBadge(r);
         }
@@ -618,7 +626,6 @@ namespace BlocksEscape
             if (pop < 0.01f) return;
             var box = BadgeBox(region);
             var middle = box.Center;
-            if (IsRegionLocked(region)) { AddLock(middle + new Vector2(0f, -6f), 28f * pop, 1f); return; }
             int solved = SolvedIn(region);
             DrawPill(box, pop, solved >= LevelsInRegion(region) ? 2 : RegionOf(_current) == region ? 1 : 0);
             DrawNumber(solved, -1, middle + new Vector2(0f, -0.8f), 15f * pop, 1f);
@@ -687,8 +694,8 @@ namespace BlocksEscape
                 }
 
             // The levels to buy lie behind a gate.
-            int gate = freeLevels - 1 - start;
-            if (Entitlements.IsUnlocked || gate < 0 || gate >= trail.Levels - 1) return;
+            int gate = freeLevelsPerRegion - 1;
+            if (Entitlements.IsUnlocked || gate >= trail.Levels - 1) return;
             var stand = OnScreen(trail.Between(gate, 0.5f)) + new Vector2(0f, 12f);
             float shown = RowPop(stand.y) * (_pressed == start + gate + 1 ? 0.95f : 1f);
             if (shown < 0.01f) return;
@@ -877,8 +884,8 @@ namespace BlocksEscape
             }
             int start = _region * _perRegion;
             var trail = Trail;
-            int gate = freeLevels - 1 - start;
-            if (!Entitlements.IsUnlocked && gate >= 0 && gate < trail.Levels - 1 && (OnScreen(trail.Between(gate, 0.5f)) - at).magnitude < 24f) return start + gate + 1;
+            int gate = freeLevelsPerRegion - 1;
+            if (!Entitlements.IsUnlocked && gate < trail.Levels - 1 && (OnScreen(trail.Between(gate, 0.5f)) - at).magnitude < 24f) return start + gate + 1;
             best = 34f * 34f;
             int first = trail.RowBelow(Baseline + _scroll - at.y);
             for (int i = first * LevelTrail.PerRow; i < Mathf.Min(trail.Levels, (first + 7) * LevelTrail.PerRow); i++)

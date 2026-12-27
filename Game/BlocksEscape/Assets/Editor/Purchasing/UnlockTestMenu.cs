@@ -9,7 +9,7 @@ namespace BlocksEscape.EditorTools
     // game again.
     static class UnlockTestMenu
     {
-        const int FreeLevels = 10; // Free Levels of the scene's LevelMap
+        const int FreePerRegion = 30, PerRegion = 300; // as set on the scene's LevelMap
         const string LockMenu = "Blocks Escape/Testing/Lock Paid Levels";
 
         [MenuItem(LockMenu)]
@@ -64,9 +64,10 @@ namespace BlocksEscape.EditorTools
         [MenuItem("Blocks Escape/Testing/Solve Free Levels")]
         static void SolveFreeLevels()
         {
-            for (int i = 0; i < FreeLevels; i++) Progress.MarkSolved(i);
-            Progress.LastPlayed = FreeLevels - 1;
-            Debug.Log($"Levels 1-{FreeLevels} marked solved.");
+            for (int region = 0; region < 10; region++)
+                for (int i = 0; i < FreePerRegion; i++) Progress.MarkSolved(region * PerRegion + i);
+            Progress.LastPlayed = FreePerRegion - 1;
+            Debug.Log($"The first {FreePerRegion} levels of every location marked solved.");
         }
     }
 }

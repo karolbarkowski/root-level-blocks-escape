@@ -21,9 +21,9 @@ namespace BlocksEscape
     // starts level 1). Pick Level opens the farm map (LevelMap): regions, then a region's trail of levels, with the
     // back button and My Level below. Back zooms out again. The lower scenery makes way for the map.
     //
-    // Only the first levels are free until the unlock is bought (Entitlements, LevelMap.FreeLevels). While locked, Continue
+    // Only the first levels of each region are free until the unlock is bought (Entitlements, LevelMap). While locked, Continue
     // and the next level stay among them, and the unlock screen (the sign over a message plank, Buy and Not now) opens from
-    // a locked region or level, or once every free level is solved. It is built in Awake from copies of the main
+    // a locked level, or once every free level is solved. It is built in Awake from copies of the main
     // menu's planks. When the unlock arrives there, the game goes on to where the player was heading.
     [DisallowMultipleComponent]
     public sealed class GameFlow : MonoBehaviour
@@ -96,11 +96,11 @@ namespace BlocksEscape
         Screen _unlockFrom;              // where the unlock screen was opened from, for Not now
         Func<IEnumerator> _afterUnlock;  // where the player was heading, once unlocked
 
-        // Levels that can be played now: all of them once unlocked, otherwise the free ones.
-        int Playable => Entitlements.IsUnlocked ? catalog.Count : Mathf.Min(catalog.Count, map.FreeLevels);
+        // Whether a level can be played now: any of them once unlocked, otherwise the free ones.
+        bool IsOpen(int level) => !map.IsLevelLocked(level);
 
         // Locked with every free level solved: Continue and the next level lead to the unlock screen.
-        bool MustUnlock => Playable < catalog.Count && Progress.AllSolved(Playable);
+        bool MustUnlock => !Entitlements.IsUnlocked && map.FreeLevels < catalog.Count && Progress.AllSolved(catalog.Count, IsOpen);
 
         void Awake()
         {
@@ -164,14 +164,12 @@ namespace BlocksEscape
 
         public void ShowLevelPicker() => Switch(ToMap(map.FirstView, 0, MyLevel));
 
-        // Opens a region's trail, at the level to play next if that is in it. A locked region opens the unlock screen first.
+        // Opens a region's trail, at the level to play next if that is in it.
         public void ShowRegion(int region) =>
-            Go(map.IsRegionLocked(region), () => ToMap(LevelMap.View.Trail, region, map.RegionOf(MyLevel) == region ? MyLevel : -1));
-
-        void Go(bool locked, Func<IEnumerator> there) => Switch(locked ? ToUnlock(there) : there());
+            Switch(ToMap(LevelMap.View.Trail, region, map.RegionOf(MyLevel) == region ? MyLevel : -1));
 
         // The level to play next, where the map's pin stands.
-        int MyLevel => Progress.ContinueLevel(MustUnlock ? catalog.Count : Playable);
+        int MyLevel => MustUnlock ? Progress.ContinueLevel(catalog.Count) : Progress.ContinueLevel(catalog.Count, IsOpen);
 
         // Goes to the level to play next on its trail; starts it when it is in view already.
         void ShowMyLevel()
@@ -187,13 +185,13 @@ namespace BlocksEscape
         void Continue()
         {
             if (MustUnlock) Switch(ToUnlock(() => ToLevel(Progress.ContinueLevel(catalog.Count))));
-            else StartLevel(Progress.ContinueLevel(Playable));
+            else StartLevel(Progress.ContinueLevel(catalog.Count, IsOpen));
         }
 
         public void StartLevel(int index)
         {
             if (catalog == null || index < 0 || index >= catalog.Count) return;
-            Switch(index < Playable ? ToLevel(index) : ToUnlock(() => ToLevel(index)));
+            Switch(IsOpen(index) ? ToLevel(index) : ToUnlock(() => ToLevel(index)));
         }
 
         public void Back()
@@ -234,14 +232,17 @@ namespace BlocksEscape
             board.Clear();
             boardCamera.Frame(); // the cleared board has its own framing; the scenery and planks follow it
             SetLabel(continueButton, Progress.HasStarted ? "CONTINUE" : "START");
-            yield return Pop(MainMenu(true), true);
+            var show = MainMenu(true);
+            if (title != null && title.gameObject.activeSelf) show.Remove(title); // it stays through the settings
+            yield return Pop(show, true);
         }
 
+        // The settings planks take the menu's place under the title.
         IEnumerator ToSettings()
         {
             _screen = Screen.Settings;
             UpdateSettingsLabels();
-            yield return Pop(MainMenu(false), false);
+            yield return Pop(Planks(mainPage, false), false);
             var show = LayOut(settingsPage);
             show.Add(_back);
             yield return Pop(show, true);
@@ -345,10 +346,10 @@ namespace BlocksEscape
             if (celebration != null) celebration.Play();
             yield return Wait(nextLevelDelay - celebrationDelay);
             int next = _level + 1;
-            if (next < Playable) yield return ToLevel(next);
-            else if (Playable == catalog.Count) yield return ToMenu(); // the last level
+            if (next < catalog.Count && IsOpen(next)) yield return ToLevel(next);
+            else if (Entitlements.IsUnlocked || map.FreeLevels >= catalog.Count) yield return ToMenu(); // the last level
             // Locked at the end of the free levels: the free ones still unsolved first, then the unlock screen.
-            else if (!MustUnlock) yield return ToLevel(Progress.ContinueLevel(Playable));
+            else if (!MustUnlock) yield return ToLevel(Progress.ContinueLevel(catalog.Count, IsOpen));
             else yield return ToUnlock(() => ToLevel(Progress.ContinueLevel(catalog.Count)));
         }
 

@@ -714,8 +714,8 @@ MonoBehaviour:
   pitch: 70
   fieldOfView: 30
   margin: 0.12
-  reserveTop: 0.265
-  reserveBottom: 0.16
+  reserveTop: 0.195
+  reserveBottom: 0.23
 --- !u!1001 &342723589
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -913,7 +913,7 @@ MonoBehaviour:
   viewCamera: {fileID: 330585545}
   myLevelButton: {fileID: 1834171203}
   levelsPerRegion: 300
-  freeLevels: 10
+  freeLevelsPerRegion: 30
   zoomTime: 0.42
   scrollFriction: 2.6
 --- !u!1 &410087039
@@ -2999,7 +2999,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e56baece2e49d8446b9ed56fe9cac665, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BlocksEscape.ScreenAnchor
-  viewportPoint: {x: 0.5, y: 0.768}
+  viewportPoint: {x: 0.5, y: 0.178}
   groundHeight: 0
   size: 0.8875165
   referenceScreenHeight: 20

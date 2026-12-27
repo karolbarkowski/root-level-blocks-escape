@@ -137,22 +137,23 @@ namespace BlocksEscape
 
             content = NewChild(LevelRootName, transform);
 
-            // Walls and gate cells form the fence line that each wall connects to.
-            var barriers = new HashSet<Vector2Int>();
-            foreach (var cell in data.board.walls ?? Array.Empty<CellData>()) barriers.Add(new Vector2Int(cell.x, cell.y));
-            foreach (var gate in data.board.gates ?? Array.Empty<GateData>()) barriers.UnionWith(data.GateCells(gate));
-            if (floorMaterial != null) BuildFloor(barriers);
+            var wallCells = new HashSet<Vector2Int>();
+            foreach (var cell in data.board.walls ?? Array.Empty<CellData>()) wallCells.Add(new Vector2Int(cell.x, cell.y));
+            var gateCells = new HashSet<Vector2Int>();
+            foreach (var gate in data.board.gates ?? Array.Empty<GateData>()) gateCells.UnionWith(data.GateCells(gate));
+            var outline = new FenceOutline(FloorCells(wallCells, gateCells), wallCells, gateCells);
+            if (floorMaterial != null) BuildFloor(outline);
 
             var walls = NewChild(WallsName, content);
             if (wallPrefab != null)
             {
-                foreach (var cell in data.board.walls ?? Array.Empty<CellData>())
+                foreach (var piece in outline.Pieces)
                 {
                     var wall = Take(wallPrefab, walls);
-                    wall.name = $"Wall {cell.x},{cell.y}";
-                    wall.transform.localPosition = CellToLocal(cell.x, cell.y);
+                    wall.name = $"Fence {piece.Position.x:0.##},{piece.Position.y:0.##}";
+                    wall.transform.localPosition = LevelToLocal(piece.Position);
                     RecordPrefabInstanceChanges(wall.transform);
-                    if (wall.TryGetComponent<WallCell>(out var wallCell)) wallCell.Connect(new Vector2Int(cell.x, cell.y), barriers);
+                    if (wall.TryGetComponent<WallCell>(out var wallCell)) wallCell.Connect(piece);
                 }
             }
 
@@ -235,13 +236,12 @@ namespace BlocksEscape
             _inLevel.Clear();
         }
 
-        // Pen floor: the cells the fence encloses, found by flooding the grid (plus a margin) from outside.
-        // Its edge runs through the fence cell centres like the rails do, with a triangle where a rail runs diagonally.
-        // If the fence doesn't close, the whole board is floored.
-        void BuildFloor(HashSet<Vector2Int> barriers)
+        // The cells walls and gates enclose, found by flooding the grid (plus a margin) from outside.
+        // If they don't close, every other cell of the board.
+        List<Vector2Int> FloorCells(HashSet<Vector2Int> walls, HashSet<Vector2Int> gates)
         {
-            int minX = -2, minY = -2, maxX = xTiles + 1, maxY = yTiles + 1;
-            var outside = new HashSet<Vector2Int> { new Vector2Int(minX, minY) };
+            var start = new Vector2Int(-1, -1);
+            var outside = new HashSet<Vector2Int> { start };
             var queue = new Queue<Vector2Int>(outside);
             var steps = new[] { Vector2Int.right, Vector2Int.left, Vector2Int.up, Vector2Int.down };
             while (queue.Count > 0)
@@ -250,49 +250,35 @@ namespace BlocksEscape
                 foreach (var step in steps)
                 {
                     var next = cell + step;
-                    if (next.x < minX || next.y < minY || next.x > maxX || next.y > maxY) continue;
-                    if (!barriers.Contains(next) && outside.Add(next)) queue.Enqueue(next);
+                    if (next.x < -1 || next.y < -1 || next.x > xTiles || next.y > yTiles) continue;
+                    if (!walls.Contains(next) && !gates.Contains(next) && outside.Add(next)) queue.Enqueue(next);
                 }
             }
 
-            bool InGrid(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < xTiles && c.y < yTiles;
-            bool open = true;
-            for (int y = 0; y < yTiles && open; y++)
-            for (int x = 0; x < xTiles && open; x++)
+            var free = new List<Vector2Int>();
+            for (int y = 0; y < yTiles; y++)
+            for (int x = 0; x < xTiles; x++)
             {
                 var c = new Vector2Int(x, y);
-                if (!barriers.Contains(c) && !outside.Contains(c)) open = false;
+                if (!walls.Contains(c) && !gates.Contains(c)) free.Add(c);
             }
-            bool Inside(Vector2Int c) => !barriers.Contains(c) && (open ? InGrid(c) : !outside.Contains(c));
+            var enclosed = free.FindAll(c => !outside.Contains(c));
+            return enclosed.Count > 0 ? enclosed : free;
+        }
 
+        // The pen's sand, up to the middle of the fence.
+        void BuildFloor(FenceOutline outline)
+        {
             const float lift = 0.002f; // above the meadow, below everything standing on the board
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
-            var corners = new Vector2Int[4];
-            var inPen = new bool[4];
-            for (int y = minY; y < maxY; y++)
-            for (int x = minX; x < maxX; x++)
+            foreach (var rect in outline.Floor)
             {
-                // A square between four cell centres, corners in order around it.
-                corners[0] = new Vector2Int(x, y);
-                corners[1] = new Vector2Int(x + 1, y);
-                corners[2] = new Vector2Int(x + 1, y + 1);
-                corners[3] = new Vector2Int(x, y + 1);
-                int count = 0;
-                bool anyInside = false;
-                for (int k = 0; k < 4; k++)
-                {
-                    inPen[k] = Inside(corners[k]) || barriers.Contains(corners[k]);
-                    if (inPen[k]) count++;
-                    anyInside |= Inside(corners[k]);
-                }
-                if (!anyInside || count < 3) continue;
-
                 int first = vertices.Count;
-                for (int k = 0; k < 4; k++)
-                    if (inPen[k]) vertices.Add(LevelToLocal(corners[k]) + Vector3.up * lift);
+                foreach (var corner in new[] { rect.min, new Vector2(rect.xMax, rect.yMin), rect.max, new Vector2(rect.xMin, rect.yMax) })
+                    vertices.Add(LevelToLocal(corner) + Vector3.up * lift);
                 triangles.Add(first); triangles.Add(first + 1); triangles.Add(first + 2);
-                if (count == 4) { triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 3); }
+                triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 3);
             }
 
             var uvs = new List<Vector2>(vertices.Count);

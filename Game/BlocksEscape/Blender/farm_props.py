@@ -122,15 +122,15 @@ def barn(x, y, opened=0.0):
     put(box("hole", "dark", .56, .52, .03, 0), UP @ T(0, 2.13, .085)); frame(0, 2.13, .62, .58, .11)  # hayloft window
     for q in (-1, 1): bar("trim", -.24, 2.13-q*.22, .24, 2.13+q*.22, .08, .08, .12)
     DW, DH = 1.62, 1.36; put(box("hole", "dark", DW, DH, .03, 0), UP @ T(0, DH/2+.02, .085))
-    for (xa, za), (xb, zb) in (((-DW/2, 0), (-DW/2, DH)), ((DW/2, 0), (DW/2, DH)), ((-DW/2, DH), (DW/2, DH))): bar("trim", xa, za+.04, xb, zb+.04, .14, .14, .13)
+    for (xa, za), (xb, zb) in (((-DW/2, 0), (-DW/2, DH)), ((DW/2, 0), (DW/2, DH)), ((-DW/2, DH), (DW/2, DH))): bar("trim", xa, za+.03, xb, zb+.03, .085, .11, .13)
     if opened:
         for i in range(90): put(HY[i % 4], T(R.uniform(-.62, .62), -.12-R.uniform(0, .16), R.uniform(.0, .55)) @ Rot("Y", R.uniform(-75, 75)) @ Rot("X", R.uniform(-5, 25)))
     for sx in (-1, 1):  # two leaves on hinges at the frame's sides, opening towards the viewer
         H_ = T(sx*DW/2, -.13, .04) @ Rot("Z", sx*opened) @ UP; lw, lh = DW/2-.02, DH-.06; c = -sx*lw/2
         put(box("leaf", "red", lw, lh, .06, .02), H_ @ T(c, lh/2, 0))
-        for cx, cy, w_, h in ((c, .07, lw, .13), (c, lh-.07, lw, .13), (c, lh/2, lw, .11), (-sx*.065, lh/2, .13, lh), (-sx*(lw-.065), lh/2, .13, lh)): put(box("lt", "trim", w_, h, .11, .02), H_ @ T(cx, cy, .02+R.uniform(0, .02)))
+        for cx, cy, w_, h in ((c, .045, lw, .08), (c, lh-.045, lw, .08), (c, lh/2, lw, .07), (-sx*.04, lh/2, .08, lh), (-sx*(lw-.04), lh/2, .08, lh)): put(box("lt", "trim", w_, h, .11, .02), H_ @ T(cx, cy, .02+R.uniform(0, .02)))
         for cy in (lh*.28, lh*.72):
-            for q in (-1, 1): put(box("lx", "trim", math.hypot(lw-.2, lh/2-.2), .085, .09, .015), H_ @ T(c, cy, .015) @ Rot("Z", q*math.degrees(math.atan2(lh/2-.2, lw-.2))))
+            for q in (-1, 1): put(box("lx", "trim", math.hypot(lw-.13, lh/2-.13), .055, .08, .012), H_ @ T(c, cy, .015) @ Rot("Z", q*math.degrees(math.atan2(lh/2-.13, lw-.13))))
     put(box("extent", "trim", 2*W2+.6, DEPTH+1.1, TOP+.3, 0), T(0, DEPTH/2-.45, TOP/2+.1)); bpy.context.view_layer.update()  # the same picture size, open or shut
     LEANED = T(x, y, 0) @ Matrix(((1, 0, 0, 0), (0, 1, LEAN, 0), (0, 0, 1, 0), (0, 0, 0, 1))) @ Rot("Z", YAW)
     for o in set(bpy.data.objects) - old:  # objects can't hold a slant, their meshes can
@@ -189,10 +189,10 @@ def title(x, y):
     xs = [-2.17, -1.60, -1.06, -.42, .06, .67, 1.23, 1.82]  # OUT OF THE along an arch
     xs = [-2.12, -1.50, -.96, -.22, .28, 1.02, 1.56, 2.12]
     for ch, q in zip("OUTOFTHE", xs):
-        L_ = Fm @ T(q, .95 - .075*q*q, .20) @ Rot("Z", -8.5*q)
-        letter(ch, .94, L_, "cream", .07, .09, .10)
+        L_ = Fm @ T(q*.95, .75 - .07*q*q, .20) @ Rot("Z", -8*q)
+        letter(ch, .88, L_, "cream", .07, .09, .10)
     for ch, q, a in zip("BARN", (-1.98, -.66, .70, 2.02), (3, 1, -1, -3)):
-        L_ = Fm @ T(q, -.62 - .03*q*q, .22) @ Rot("Z", a); letter(ch, 2.0, L_, "gold", .10, .13, .16)
+        L_ = Fm @ T(q, -.72 - .03*q*q, .22) @ Rot("Z", a); letter(ch, 2.0, L_, "gold", .10, .13, .16)
     for sx in (-1, 1):
         faceflower(Fm @ T(sx*2.92, -.42, .30), .40, "white", 5); faceflower(Fm @ T(sx*1.35, -2.0, .36), .20, "pink", 2)
         for i in range(9): k = R.uniform(.55, .85); put(LY, Fm @ T(sx*(2.95+R.uniform(-.12, .16)), -1.75+i*.24, .12+R.uniform(0, .1)) @ Rot("Z", -sx*R.uniform(25, 120)) @ Rot("X", R.uniform(6, 25)) @ S3(k, k, k))
