@@ -10,5 +10,6 @@ switch (args.FirstOrDefault())
 {
     case "measure": Measure.Run(plain[0], Int("states", 200000)); break;
     case "design": Produce.Run(Int("count", 24), Int("seed", 1), opts.GetValueOrDefault("shapes", "game"), opts["out"], Int("seconds", 6), Int("threads", 12), Int("min-score", 85), opts.GetValueOrDefault("campaign") == "true"); break;
-    default: Console.WriteLine("measure <levels folder> [--states 200000]\ndesign --out <folder> [--count 24] [--seed 1] [--shapes game|all] [--seconds 6] [--threads 12] [--min-score 85] [--campaign true]"); break;
+    case "compose": Compose.Run(plain[0], opts.GetValueOrDefault("out"), Int("first", 1), opts.GetValueOrDefault("moves") == "true"); break;
+    default: Console.WriteLine("compose <drawings.txt> [--out <folder>] [--first 1] [--moves true]\nmeasure <levels folder> [--states 200000]\ndesign --out <folder> [--count 24] [--seed 1] [--shapes game|all] [--seconds 6] [--threads 12] [--min-score 85] [--campaign true]"); break;
 }

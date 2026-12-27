@@ -85,6 +85,14 @@
       {
         "x": 6,
         "y": 8
+      },
+      {
+        "x": 3,
+        "y": 8
+      },
+      {
+        "x": 3,
+        "y": 0
       }
     ],
     "gates": [
@@ -108,15 +116,15 @@
         "id": "g3",
         "side": "bottom",
         "start": 1,
-        "length": 3,
+        "length": 2,
         "type": "cat",
         "line": 8
       },
       {
         "id": "g4",
         "side": "top",
-        "start": 3,
-        "length": 3,
+        "start": 4,
+        "length": 2,
         "type": "sheep",
         "line": 0
       }
@@ -126,40 +134,6 @@
   "blocks": [
     {
       "id": "b1",
-      "shape": [
-        {
-          "x": 0,
-          "y": 0
-        },
-        {
-          "x": 1,
-          "y": 0
-        },
-        {
-          "x": 1,
-          "y": 1
-        },
-        {
-          "x": 1,
-          "y": 2
-        },
-        {
-          "x": 1,
-          "y": 3
-        }
-      ],
-      "position": {
-        "x": 1,
-        "y": 4
-      },
-      "types": [
-        "cat"
-      ],
-      "axis": "free",
-      "frozenFor": 0
-    },
-    {
-      "id": "b2",
       "shape": [
         {
           "x": 0,
@@ -184,7 +158,41 @@
       ],
       "position": {
         "x": 4,
-        "y": 1
+        "y": 2
+      },
+      "types": [
+        "sheep"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "b2",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 2
+        },
+        {
+          "x": 1,
+          "y": 3
+        }
+      ],
+      "position": {
+        "x": 1,
+        "y": 3
       },
       "types": [
         "cat"
@@ -194,6 +202,28 @@
     },
     {
       "id": "b3",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ],
+      "position": {
+        "x": 1,
+        "y": 5
+      },
+      "types": [
+        "sheep"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "b4",
       "shape": [
         {
           "x": 0,
@@ -215,28 +245,6 @@
       "frozenFor": 0
     },
     {
-      "id": "b4",
-      "shape": [
-        {
-          "x": 0,
-          "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
-        }
-      ],
-      "position": {
-        "x": 1,
-        "y": 5
-      },
-      "types": [
-        "sheep"
-      ],
-      "axis": "free",
-      "frozenFor": 0
-    },
-    {
       "id": "b5",
       "shape": [
         {
@@ -246,19 +254,11 @@
         {
           "x": 1,
           "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
-        },
-        {
-          "x": 1,
-          "y": 1
         }
       ],
       "position": {
-        "x": 2,
-        "y": 2
+        "x": 4,
+        "y": 7
       },
       "types": [
         "sheep"
@@ -276,19 +276,11 @@
         {
           "x": 1,
           "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
-        },
-        {
-          "x": 1,
-          "y": 1
         }
       ],
       "position": {
-        "x": 3,
-        "y": 5
+        "x": 1,
+        "y": 1
       },
       "types": [
         "sheep"
@@ -302,22 +294,14 @@
         {
           "x": 0,
           "y": 0
-        },
-        {
-          "x": 1,
-          "y": 0
-        },
-        {
-          "x": 2,
-          "y": 0
         }
       ],
       "position": {
         "x": 3,
-        "y": 7
+        "y": 1
       },
       "types": [
-        "pig"
+        "cat"
       ],
       "axis": "free",
       "frozenFor": 0
@@ -328,19 +312,55 @@
         {
           "x": 0,
           "y": 0
+        }
+      ],
+      "position": {
+        "x": 3,
+        "y": 7
+      },
+      "types": [
+        "pig"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "b9",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
         },
         {
           "x": 1,
           "y": 0
+        }
+      ],
+      "position": {
+        "x": 4,
+        "y": 1
+      },
+      "types": [
+        "pig"
+      ],
+      "axis": "free",
+      "frozenFor": 0
+    },
+    {
+      "id": "b10",
+      "shape": [
+        {
+          "x": 0,
+          "y": 0
         },
         {
-          "x": 2,
+          "x": 1,
           "y": 0
         }
       ],
       "position": {
         "x": 1,
-        "y": 1
+        "y": 7
       },
       "types": [
         "pig"
@@ -351,14 +371,42 @@
   ],
   "solution": [
     {
-      "block": "b7",
+      "block": "b5",
       "to": {
-        "x": 3,
-        "y": 7
+        "x": 4,
+        "y": 6
       }
     },
     {
       "block": "b8",
+      "to": {
+        "x": 5,
+        "y": 7
+      }
+    },
+    {
+      "block": "b10",
+      "to": {
+        "x": 4,
+        "y": 7
+      }
+    },
+    {
+      "block": "b7",
+      "to": {
+        "x": 1,
+        "y": 7
+      }
+    },
+    {
+      "block": "b6",
+      "to": {
+        "x": 1,
+        "y": 2
+      }
+    },
+    {
+      "block": "b9",
       "to": {
         "x": 1,
         "y": 1
@@ -368,97 +416,85 @@
       "block": "b6",
       "to": {
         "x": 4,
-        "y": 5
+        "y": 1
       }
     },
     {
-      "block": "b1",
+      "block": "b2",
       "to": {
         "x": 2,
-        "y": 4
+        "y": 3
       }
     },
     {
-      "block": "b5",
+      "block": "b3",
       "to": {
         "x": 1,
         "y": 2
       }
     },
     {
-      "block": "b4",
-      "to": {
-        "x": 3,
-        "y": 1
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 3,
-        "y": 1
-      }
-    },
-    {
-      "block": "b6",
-      "to": {
-        "x": 1,
-        "y": 5
-      }
-    },
-    {
-      "block": "b3",
-      "to": {
-        "x": 3,
-        "y": 6
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 3,
-        "y": 3
-      }
-    },
-    {
-      "block": "b5",
-      "to": {
-        "x": 3,
-        "y": 1
-      }
-    },
-    {
-      "block": "b6",
-      "to": {
-        "x": 3,
-        "y": 1
-      }
-    },
-    {
       "block": "b2",
       "to": {
         "x": 1,
         "y": 4
       }
+    },
+    {
+      "block": "b5",
+      "to": {
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "block": "b1",
+      "to": {
+        "x": 3,
+        "y": 2
+      }
+    },
+    {
+      "block": "b4",
+      "to": {
+        "x": 1,
+        "y": 6
+      }
+    },
+    {
+      "block": "b1",
+      "to": {
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "block": "b3",
+      "to": {
+        "x": 4,
+        "y": 1
+      }
     }
   ],
   "analysis": {
     "recipe": "lanes",
-    "score": 95.1,
+    "score": 91.1,
     "targetSetup": 5,
     "setupMoves": 5,
     "deepestPhase": 2,
     "phaseDepths": [
+      1,
       0,
       0,
       1,
-      1,
+      0,
       2,
+      0,
       1,
       0,
       0
     ],
-    "solutionMoves": 13,
-    "label": "lanes \u00B7 00112100"
+    "solutionMoves": 15,
+    "label": "lanes \u00B7 1001020100"
   }
 }

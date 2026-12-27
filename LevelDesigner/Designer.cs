@@ -14,11 +14,14 @@ public sealed class Item
     public Item Copy() => (Item)MemberwiseClone();
 }
 
+// A candidate level: its blocks, and the gates at their current widths.
+public sealed record Plan(List<Item> Items, Opening Opening);
+
 public sealed class Designer(Random r, Brief brief)
 {
     private Layout board = null!; private bool[] floor = null!; private Symmetry symmetry; private PhaseSolver solver = null!;
     private ShapeTable?[] tables = null!; private int floorCount;
-    private readonly Dictionary<(int, string, Axis), ExitPose[]> exits = [];
+    private Opening opening = null!; // of the candidate being changed or judged
     private string[] types = null!; private double[] weights = null!;
     private int hero = -1;
 
@@ -49,20 +52,22 @@ public sealed class Designer(Random r, Brief brief)
         tables = new ShapeTable?[Shapes.All.Length];
         weights = Shapes.All.Select(s => (brief.AllShapes || s.Game) && recipe.Shapes.TryGetValue(s.Name, out var w) ? w / Shapes.All.Count(o => o.Name == s.Name) : 0).ToArray();
 
-        var current = Fill(); if (current == null) return null;
-        var (score, result) = Evaluate(current, searchStates);
-        var best = current; double bestScore = score; var bestResult = result;
+        opening = new(board, floor, symmetry);
+        var items = Fill(); if (items == null) return null;
+        var current = new Plan(items, opening);
+        var (score, _, _) = Evaluate(current, searchStates);
+        // Only levels that meet the rules (see Rules) can win; the search may pass through others.
+        Plan? best = null; double bestScore = double.MinValue; PhaseResult? bestResult = null;
         var watch = Stopwatch.StartNew(); int stall = 0;
         while (watch.Elapsed < budget && stall < 2500 && bestScore < 98)
         {
             var next = Mutate(current); if (next == null) { stall++; continue; }
-            var (s, res) = Evaluate(next, searchStates);
+            var (s, res, valid) = Evaluate(next, searchStates);
             double temperature = Math.Max(.4, 6 * (1 - watch.Elapsed / budget));
             if (s >= score || r.NextDouble() < Math.Exp((s - score) / temperature)) { current = next; score = s; }
-            if (s > bestScore) { best = next; bestScore = s; bestResult = res; stall = 0; } else stall++;
+            if (valid && s > bestScore) { best = next; bestScore = s; bestResult = res; stall = 0; } else stall++;
         }
-        if (bestResult is not { Solved: true }) return null;
-        return (ToLevel(best), bestResult, bestScore);
+        return best == null ? null : (ToLevel(best), bestResult!, bestScore);
     }
 
     // Plain rectangles stay rare, and half the boards combine two kinds of cut.
@@ -74,11 +79,7 @@ public sealed class Designer(Random r, Brief brief)
     }
 
     private ShapeTable Table(int shape) => tables[shape] ??= new(Shapes.All[shape].Cells, floor, board.Width, board.Height);
-    private ExitPose[] Exits(int shape, string type, Axis axis)
-    {
-        if (!exits.TryGetValue((shape, type, axis), out var e)) exits[(shape, type, axis)] = e = PhaseSolver.ExitsFor(board, floor, Shapes.All[shape].Cells, Table(shape), type, axis);
-        return e;
-    }
+    private ExitPose[] Exits(int shape, string type, Axis axis) => opening.Exits(shape, Table(shape), type, axis);
     private UInt128 Mask(Item i) => Table(i.Shape).Masks[i.Pos];
     private static UInt128 Occupied(List<Item> items, ShapeTable?[] tables) { UInt128 m = 0; foreach (var i in items) m |= tables[i.Shape]!.Masks[i.Pos]; return m; }
 
@@ -163,7 +164,19 @@ public sealed class Designer(Random r, Brief brief)
         return (item, other);
     }
 
-    private List<Item>? Mutate(List<Item> source)
+    private Plan? Mutate(Plan source)
+    {
+        opening = source.Opening;
+        if (r.NextDouble() < .1) // another gate width
+        {
+            if (source.Opening.Change(r) is not Opening changed) return null;
+            opening = changed;
+            return source.Items.All(i => CanLeave(i, i.Types)) ? source with { Opening = changed } : null;
+        }
+        return MutateItems(source.Items) is { } items ? source with { Items = items } : null;
+    }
+
+    private List<Item>? MutateItems(List<Item> source)
     {
         var items = CopyAll(source); int index = r.Next(items.Count); var item = items[index];
         double kind = r.NextDouble();
@@ -221,13 +234,16 @@ public sealed class Designer(Random r, Brief brief)
     private static Item Plain(Item i) => new() { Shape = i.Shape, Types = i.Types };
     private bool CanLeave(Item i, string[] t) => t.All(x => Exits(i.Shape, x, i.Axis).Length > 0);
 
-    private (double Score, PhaseResult? Result) Evaluate(List<Item> items, int states)
+    private (double Score, PhaseResult? Result, bool Valid) Evaluate(Plan plan, int states)
     {
+        var items = plan.Items; opening = plan.Opening;
         int arrows = items.Count(i => i.Axis != Axis.Free), frozen = items.Count(i => i.FrozenFor > 0), layered = items.Count(i => i.Types.Length > 1), neutral = items.Count(i => i.Types.Length == 0);
-        if (items.Count > 40 || arrows > brief.Arrows || frozen > brief.Frozen || layered > brief.Layers || neutral > brief.Neutral) return (-1000, null);
+        if (items.Count > 40 || arrows > brief.Arrows || frozen > brief.Frozen || layered > brief.Layers || neutral > brief.Neutral) return (-1000, null, false);
         var pieces = items.Select(i => new SolverPiece { Table = Table(i.Shape), Pos = i.Pos, Axis = i.Axis, FrozenFor = i.FrozenFor, Exits = i.Types.Select(t => Exits(i.Shape, t, i.Axis)).ToArray() }).ToArray();
         var result = solver.Solve(pieces, states);
         double coverage = Coverage(items), looks = 0;
+        int problems = Rules.Problems(opening.Board, items.Select((i, n) => (i.Pos, Shapes.All[i.Shape].W, Shapes.All[i.Shape].H, pieces[n].Exits)).ToArray()).Count;
+        looks -= 5 * problems;
         var outer = items.Where(i => i.Types.Length > 0).GroupBy(i => i.Types[0]).ToDictionary(g => g.Key, g => g.Count());
         looks -= 5 * types.Count(t => !outer.ContainsKey(t));
         // Share of the covered area, so one type can't take over with a few big blocks either.
@@ -245,7 +261,7 @@ public sealed class Designer(Random r, Brief brief)
             if (items[a].Types.Length > 0 && items[b].Types.Length > 0 && items[a].Types[0] == items[b].Types[0] && Touch(Mask(items[a]), Mask(items[b]))) looks -= 3;
         // An allowed special that isn't used costs nothing; the brief asks for at least one of each kind it lists.
         looks -= 6 * ((brief.Arrows > 0 && arrows == 0 ? 1 : 0) + (brief.Frozen > 0 && frozen == 0 ? 1 : 0) + (brief.Layers > 0 && layered == 0 ? 1 : 0) + (brief.Neutral > 0 && neutral == 0 ? 1 : 0));
-        if (!result.Solved) return (-60 + 60.0 * result.Events / Math.Max(1, result.TotalLayers) + looks, result);
+        if (!result.Solved) return (-60 + 60.0 * result.Events / Math.Max(1, result.TotalLayers) + looks, result, false);
 
         // How it plays: total setup and the deepest phase near their targets, thinking spread over the solution
         // instead of all at the opening, and a real choice of what to move.
@@ -259,13 +275,13 @@ public sealed class Designer(Random r, Brief brief)
         play += 15 * Math.Clamp((.85 - free) / .4, 0, 1);
         int longest = 0, run = 0; foreach (var p in result.Phases) { run = p.Depth == 0 ? run + 1 : 0; longest = Math.Max(longest, run); }
         play += 10 * Math.Clamp((phases * .6 - longest) / (phases * .35), 0, 1);
-        return (play + looks, result);
+        return (play + looks, result, problems == 0);
     }
     private bool Touch(UInt128 a, UInt128 b) => ((a << 1 | a >> 1 | a << board.Width | a >> board.Width) & b) != 0;
 
-    private Level ToLevel(List<Item> items) => new()
+    private Level ToLevel(Plan plan) => new()
     {
-        Board = board,
-        Blocks = items.Select((i, n) => new Piece($"b{n + 1}", Shapes.All[i.Shape].Cells, new(i.Pos % board.Width, i.Pos / board.Width), i.Types, i.Axis, i.FrozenFor)).ToArray()
+        Board = plan.Opening.Board,
+        Blocks = plan.Items.Select((i, n) => new Piece($"b{n + 1}", Shapes.All[i.Shape].Cells, new(i.Pos % board.Width, i.Pos / board.Width), i.Types, i.Axis, i.FrozenFor)).ToArray()
     };
 }

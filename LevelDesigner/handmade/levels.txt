@@ -1,0 +1,753 @@
+Boards drawn by hand; Compose.cs explains the notation. Ten per section: plain, arrows, sleepers, layers, hay bales, everything.
+
+== hello
+##ooo##
+#A.C.B#
+#A.P.B#
+#.PPP.#
+c..P..p
+c.....p
+###k###
+A:p B:c C:k P:o
+
+== queue
+#########
+oAAB.CDDh
+###..####
+###..####
+###p#####
+A:h D:o B:p C:p
+
+== windmill
+#dkkk##
+#AAA.Bo
+#..P.B#
+#DPPPB#
+#D.P..#
+cD.CCC#
+#####h#
+A:o B:h C:c D:d P:k
+
+== twins
+#pp###cc#
+#AA###BB#
+#A.....B#
+#..CCC..#
+oD.....E#
+#D.###.E#
+##k###s##
+A:c B:p C:o D:s E:k
+
+== arrow
+####s####
+####.####
+###A.B###
+##AA.BB##
+oDDDEFFFc
+###GG.###
+###GG.h##
+###...h##
+###kk####
+A:k B:k D:c E:s F:o G:h
+
+== heart
+##h###o##
+##AA#BB##
+pAA.C.BBc
+p..CCC..c
+##.D.E.##
+###...###
+###sss###
+A:c B:p C:s D:o E:h
+
+== smile
+###s#h###
+##.....##
+#.A.F.B.#
+#.A#F#B.#
+c..CCC..p
+c.D...E.p
+#.DDDEE.#
+##.....##
+###ooo###
+A:h B:s C:o D:p E:c F:p
+
+== house
+####c####
+####.####
+###BBB###
+##.BAB.##
+#..CCC..#
+pDD...EE#
+pD..F..E#
+#...F...h
+##oo#kk##
+A:c B:p C:h D:k E:o F:c
+
+== fish
+##ccc####
+##AAA####
+#B...C#D#
+pB.E.CF.o
+#..EE.#H#
+##GGG####
+##kkk####
+A:k B:c C:k D:p E:k F:o G:c H:p
+
+== crown
+#c##p##k#
+#.##.##.#
+#A.CCC.B#
+oA.DED.Bs
+oF.DDD.Hs
+#FF.G.HH#
+#...G...#
+###hhh###
+A:k B:c C:o D:h E:p F:s G:p H:o
+
+== zipper
+###k###s#
+#A...C..#
+#A...C..#
+oEEE....#
+#....FFFh
+#..B...D#
+#..B...D#
+#p###c###
+A:p| B:k| C:c| D:s| E:h F:o
+
+== weave
+#hd#####
+#AA.B.Fs
+#...B.F#
+#.D.G..#
+c.DGGCC#
+#H.....#
+kH..IEE#
+##ppk#o#
+A:s- B:k| C:c- D:d| E:k- F:o| G:p H:h| I:c
+
+== turnstile
+##k###o##
+#.A.D.B.#
+#.A.D.B.#
+hCC.D.EEc
+#..FFF..#
+#.G...H.#
+c.GIIIH.h
+#.......#
+####d####
+A:o B:k C:c- D:d| E:h F:c G:k H:o I:h
+
+== gridlock
+##oh####
+#AAA.BCs
+#..D.BC#
+#EEDFF.c
+#.GD.KK#
+d.GIIK.#
+#JJJ...s
+###ppko#
+A:s- B:k| C:o| D:h| E:c- F:c- G:o| I:d- J:s- K:p
+
+== crossroads
+#####h###
+###A..###
+###A..###
+o..EE.DDk
+p..E.F..k
+pCC.FF..c
+###..H###
+###..H###
+###s#####
+A:s| C:c- D:o- E:k F:p H:h|
+
+== hourglass
+##ss#kk##
+#AABBBCCd
+#A..B..Cd
+##.DDD.##
+###...###
+##h...p##
+###...###
+##.FFF.##
+dG..H..I#
+dGGHHHII#
+##oo#cc##
+A:c B:d C:o D:p F:h G:k H:d I:s
+
+== pianola
+###sss###
+#A.BBB.C#
+#A..B..C#
+oADD.EECd
+o..FFF..d
+#GG.F.HH#
+#.GI.JH.#
+#..I.J..#
+#c#hhh#k#
+A:c| B:h C:k| D:d E:o F:s G:d H:o I:s| J:s|
+
+== kite
+###hhh###
+###.A.###
+##B.A.C##
+oBB.D.CCk
+o..DDD..k
+p.EED.F.c
+##.GGG.##
+###...###
+####s####
+A:s| B:k C:o D:h E:c- F:p G:p
+
+== loom
+###kk####
+#AAA.B.Cd
+#.D..B.C#
+oDDEEB.C#
+o..E.FFF#
+#GGE..H.p
+#.G.HHH.p
+#.GIII..#
+##hh#s#c#
+A:d- B:s| C:c| D:p E:h F:p G:k H:o I:p
+
+== compass
+###hhh###
+###.A.###
+##.AAA.##
+o.B...D.c
+oBB.C.DDc
+o.B...D.c
+##.EEE.##
+###.E.###
+###kkk###
+A:k B:c C:k| D:o E:h
+
+== cradle
+#sss#ddd#
+#AAA#BBB#
+#...#...#
+#C..#..D#
+#CC.#.DD#
+#.EE.FF.#
+p.E.G.F.k
+p...G...k
+##cc#oo##
+A:d*3 B:s*3 C:o D:c E:k F:p G:o
+
+== teddy
+#cc###kk#
+#AA...BB#
+#A.CCC.B#
+##..C..##
+hDD.E.FFp
+h.D.E.F.p
+#..G.H..#
+#.GG.HH.#
+##.....##
+###ooo###
+A:k B:c C:o*3 D:p E:k*2 F:h G:o H:o
+
+== ferry
+###ppp###
+#AA.B.CC#
+cA..B..Ch
+c..DDD..h
+#EE.D.FF#
+k.E.G.F.s
+k...G...s
+#HHH.III#
+####d####
+A:s B:d C:k D:p*2 E:h F:c G:k H:s I:k
+
+== owl
+#cc###kk#
+#A.....B#
+#AA.C.BB#
+#DD.C.EE#
+#DD.C.EE#
+o..FFF..s
+o.G.F.H.s
+#.GG.HH.#
+##.....##
+###hhh###
+A:k B:c C:k D:s*3 E:o*3 F:h G:s H:o
+
+== hibernation
+###ddd###
+s.AA.BB.o
+s.A...B.o
+#C.XXX.D#
+#C.XXX.D#
+#..XXX..#
+#.......#
+#GG.H.II#
+#G..H..I#
+##pp#kk##
+A:k B:p C:o D:s G:o H:p I:s X:d*4
+
+== igloo
+###kkk###
+###AAA###
+##B.A.C##
+#BB.D.CC#
+#..DDD..#
+s...D...p
+sGGG.HHHp
+###ooo###
+A:o B:p*2 C:s*2 D:k*2 G:p H:s
+
+== pillows
+#########
+#.AA.BB.#
+kAA.C.BBh
+k..CCC..h
+#DD.C.EE#
+p.DD.EE.s
+pFFF.GGGs
+#.......#
+###ooo###
+A:s B:p C:o*2 D:h E:k F:s G:p
+
+== tractor
+##ooo####
+#A.BBB###
+#AA.B.C##
+#..DD.CCh
+kE.DD.F.h
+kEE..FF.#
+#G.HHH.I#
+#GG...II#
+###cc#pp#
+A:c B:k*2 C:k D:h*3 E:p F:c G:h H:o I:k
+
+== dovecote
+##sscc##
+#AA.BBB#
+#A..C.B#
+oDD.C.E#
+o.D.FFE#
+#GG.F.Ek
+#G..HH.k
+##pp##d#
+A:p B:o C:k D:k E:d F:s*2 G:c H:o
+
+== slippers
+##p##c###
+#.AA.B.D#
+#AAC.B.D#
+#..CC..Dh
+oEEE.FFFh
+oE.GG..F#
+#..HGG..#
+kI.H.JJJ#
+kI.H..J.#
+#s##ddd##
+A:h B:s*3 C:o D:p E:k*2 F:o G:h H:c I:c J:d
+
+== milkchurn
+##kk#ss##
+##AA.BB##
+##A.C.B##
+###CCC###
+pDD.E.FFc
+p.D.E.F.c
+#GG...HH#
+#G.III.H#
+#..III..#
+##oo#hh##
+A:h>p B:o>c C:p D:c F:p E:s G:s H:k I:c
+
+== gift
+#ccc#ppp#
+#AAA.BBB#
+#.A.C.B.#
+oDD.C.EEh
+oD..C..Eh
+#..FFF..#
+#.G.H.I.#
+#GG.H.II#
+##ss#kk##
+A:p B:c>p C:k D:h>s E:o>k F:h G:k H:o I:s
+
+== ladybird
+###ooo###
+##A.B.C##
+#AA.B.CC#
+pD.EEE.Fk
+pDD.E.FFk
+#G..H..I#
+#GG.H.II#
+##.....##
+###sss###
+A:o>k B:s C:o>p D:k E:o>s F:p G:s H:k I:s
+
+== acorn
+###kkk###
+##.AAA.##
+#BB.A.CC#
+#B.DDD.C#
+hEE.D.FFo
+hE..G..Fo
+#.HHGII.#
+##.H.I.##
+###...###
+###sss###
+A:s B:s>k C:h D:k>s E:o F:k>h G:h H:k I:o
+
+== turtle
+#cc###ss#
+#AA.B.CC#
+#A.BBB.C#
+##.....##
+kDDDEFFFp
+##.EEE.##
+#G.HHH.I#
+oGG.H.IIh
+o.......h
+#########
+A:s>o B:h>o C:c>h D:p E:h F:k G:c H:o I:s
+
+== teapot
+##ss####
+#A.BB.##
+#AA.BC.p
+#DD.CC.p
+hD.EEE.#
+hFF.E.G#
+##F.GGG#
+###...##
+###kkk##
+A:p B:k C:s>h D:k E:p F:s G:k>h
+
+== snail
+##kkk###
+#AAA.BB#
+#A.C.B.#
+#D.CCB.#
+#DDE...p
+s.EEF..p
+sGG.FFH#
+#G..HHH#
+##oo#cc#
+A:p B:o C:s D:s>c E:c F:s>k G:p>o H:k
+
+== cake
+###o#h###
+###A.B###
+##.A.B.##
+##CCDEE##
+p.CDDDE.k
+p.FF.GG.k
+#.F.H.G.#
+#II.H.JJ#
+#I..H..J#
+##cc#ss##
+A:h B:o C:s>k D:p E:s>p F:k G:c H:h I:s J:p
+
+== pumpkin
+##oo#pp##
+#AA.B.CC#
+#A.BBB.C#
+k.D...E.c
+kDD...EEc
+#D.FFF.E#
+#GG.F.HH#
+#G.....H#
+##ss#hh##
+A:h>k B:c C:s>p D:p E:o>s F:k>c G:c H:k>o
+
+== scarecrow
+###kkk###
+###.A.###
+###AAA###
+oBBB.CCCp
+oB..D..Cp
+#.EEDFF.#
+#..E.F..#
+###GGG###
+###.G.###
+###...###
+###sss###
+A:s>p B:p>k C:o>s D:k E:p F:o G:k
+
+== cork
+##oo#kk##
+#AA...BB#
+#A.CCC.B#
+#...C...#
+###DD.###
+###DD.###
+#.E...F.#
+#EE.G.FF#
+hHH.G.IIp
+h.H.G.I.p
+##cc#ss##
+A:c B:s C:h D: E:k F:o G:c H:p I:h
+
+== haystack
+###cc####
+##AA.BB##
+##A.C.B##
+#DDCCCEE#
+kD.FFF.Eo
+k..FFF..o
+#GG...HH#
+#G.III.H#
+##.III.##
+##.....##
+###ppp###
+A:p B:o C:p D:o E:k F: G:c H:c I:p
+
+== millrace
+#ppp#kkk#
+#AAA.BBB#
+#.A...B.#
+#.CCDDD.#
+h.CC.D..s
+hEEFFF.Gs
+#.E.F.GG#
+#HH...II#
+#.H.J.I.#
+###oo####
+A:k B:p C:s D: E:o F:h G:h H:s I:o J:k
+
+== stile
+#cc###oo#
+#AA...BB#
+#A.CDD.B#
+p..CD...s
+pEECFFF.s
+#E.GGF.H#
+#..G..HH#
+#II...J.#
+#I..JJJ.#
+##kk#hh##
+A:h B:k C: D:p E:s F:s G:o H:p I:c J:
+
+== paddock
+###kkk###
+#AA...BB#
+#ACC.DDB#
+o.C.E.D.p
+oFFEEEGGp
+#.F.E.G.#
+#HH...II#
+#HJJ.KKI#
+#..J.K..#
+##cc#hh##
+A:h B:c C: D:p E:k F:p G:o H:o I:h J: K:c
+
+== churn
+##oo#cc##
+#A.B.C.D#
+#AAB.CDD#
+#..BEC..#
+h.FFEGG.p
+h.F.E.G.p
+#HH.J.II#
+#H..J..I#
+#.KK.LL.#
+##kk#ss##
+A:k B: C:o D:h E:k F:p G:h H:s I:s J:c K:o L:c
+
+== nestbox
+#########
+#AABBB.C#
+#A.DB..C#
+#.DDD.EC#
+oFFD.EEEh
+oF.GG...h
+#HH.GG.I#
+#.H...II#
+#.JJJJ..#
+##kkpppc#
+A:h D: B:p C:c| E:o F:h G:h H:k I:k J:o
+
+== henhouse
+#ss###hh#
+#AA...BB#
+#A.CCC.B#
+##.DCE.##
+oFDD.EEGk
+oF..H..Gk
+#..HHH..#
+#II.H.JJ#
+#I.KKK.J#
+#..K.K..#
+##ddd##p#
+A:h>k B:s>o C:d D:s E:o F:k- G:p| H: I:k J:o K:d
+
+== orchard
+###ooo###
+#A.BBB.C#
+#AA.B.CC#
+#.D...E.#
+hDDFFFEEp
+h.D.F.E.p
+h..G.H..p
+#IIG.HJJ#
+#I.GKH.J#
+#..KKK..#
+##.....##
+##ss#cc##
+A:c>s B:h D:p E:h>p C:s F:o G:o| H:o|*3 I:p J:h K:
+
+== pinwheel
+##pp#kk##
+#AAA.BBB#
+#A.C.D.B#
+#.CC.DD.#
+oE..F..Gh
+oEEFFFGGh
+oE..F..Gh
+#.HH.II.#
+#JH...IK#
+#JJ...KK#
+##cc#ss##
+A:h>o B:o>h C:k>p D:p F: E:h G:o H:s I:c J:k K:p
+
+== maypole
+####c####
+#A.BB.CC#
+#AA.BB.C#
+#..DDD..#
+hEE.D.FFs
+hE..G..Fs
+#.HHGII.#
+k.H.G.I.o
+kJ.KKK.Lo
+#JJ.K.LL#
+##pp#hh##
+A:h>s B:o C:k D:s*3 E:o>p F:k>h G:c|*5 H:s I:h J:o K:k L:p
+
+== bramble
+##pp#ss##
+#A.BBB.C#
+#AA.B.CC#
+k.DD.EE.h
+k.D.F.E.h
+#..FFF..#
+oGG.F.HHc
+oG.I.J.Hc
+#KII.JJL#
+#KK...LL#
+##hh#kk##
+A:s B:h>k C:p D:c E:o F: G:c>h H:o>k I:p J:s*4 K:k L:h*6
+
+== nightcoach
+####s####
+#AABBBCC#
+#A..B..C#
+k.DD.EE.o
+k..DFE..o
+#GG.F.HH#
+#.G...H.#
+pIII.JJJc
+p..K.L..c
+#.KK.LL.#
+##hh#dd##
+A:o>d B:p*3 C:k>h D:c E:p F:s*2 G:o>c H:k>p I:c J:p K:d L:h
+
+== weathervane
+###ooo###
+###.A.###
+###AAA###
+kBB.C.DDh
+kB..C..Dh
+#.EEFGG.#
+#..EFG..#
+###HHH###
+###.H.###
+###...###
+###ccc###
+A:c B:h C:o*1 D:k E:h>k F:c G:k>h H:o
+
+== hillfort
+###ccc###
+##A...C##
+#AA.B.CC#
+#DD.B.EE#
+pD..B..Eh
+p.GFFFH.h
+#GG.F.HH#
+k...I...o
+kJJIIIKKo
+#J.....K#
+#..LLL..#
+##ss#dd##
+A:d>s B:c|*2 C:s>d D:h E:p F: G:o>k H:k>o I:c J:h K:p L:c*5
+
+== shearing
+##kk#pp##
+#AAB.CDD#
+#A.B.C.D#
+s..EEE..c
+sFF.E.GGc
+#F.HHH.G#
+#II...JJ#
+oI.K.L.Jd
+oMMK.LNNd
+#M.....N#
+##cc#oo##
+A:p>k B:c|*2 C:o| D:k>p E:d F:o H: G:s I:c>s J:d>c K:d L:o M:p N:k
+
+== chapel
+####c####
+####A####
+###BAC###
+##BB.CC##
+#DD.E.FF#
+kD.EEE.Fo
+k.GG.HH.o
+pIG.J.HKh
+pII.J.KKh
+#..LLL..#
+##.....##
+##sss####
+A:p*3 B:o>k C:k>o D:h E: F:p G:h>p H:p>h I:o J:c| K:k L:s*2
+
+== sluice
+##cc#pp##
+#AA.B.CC#
+#A..B..C#
+oDDD.EEEh
+o..DFE..h
+###.F.###
+#..GGG..#
+kHH.G.IIs
+k.H.J.I.s
+#.KKJLL.#
+#.K...L.#
+##oo#hh##
+A:o>p B:h*2 C:h>c D:s E:k F: G:s H:s I:k J:c K:h L:o
+
+== clocktower
+####k####
+###AAA###
+###.A.###
+##BB.CC##
+p.BD.EC.h
+p.DDFEE.h
+#G..F..H#
+#GG.F.HH#
+#..III..#
+o.J.I.K.s
+oJJ...KKs
+##cc#dd##
+A:h B:d C:c D:h>o E:p>s F:k|*3 G:s H:o I:p*2 J:h K:p
+
+== bakery
+##kk#oo##
+#AAB.CDD#
+#A.B.C.D#
+#..EEE..#
+pFF.E.GGh
+p.F...G.h
+#H.III.J#
+#HH.I.JJ#
+#K.....L#
+#KK...LL#
+##cc#ss##
+A:s B:o*3 C:c D:k>c E: F:h G:p>o H:o J:k I:h*9 K:h L:p

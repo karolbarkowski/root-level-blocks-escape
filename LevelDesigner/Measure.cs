@@ -17,6 +17,9 @@ public static class Measure
         });
         var solved = results.Where(r => r.Result.Solved).ToList();
         Console.WriteLine($"{results.Count} levels, {solved.Count} solved and replayed; others: {string.Join(", ", results.Where(r => !r.Result.Solved).GroupBy(r => r.Result.Status).Select(g => $"{g.Count()} {g.Key}"))}");
+        var broken = results.Select(r => (r.Name, Problems: Rules.Problems(r.Level).Distinct().ToArray())).Where(r => r.Problems.Length > 0).OrderBy(r => r.Name).ToArray();
+        Console.WriteLine($"{results.Count - broken.Length} of {results.Count} follow the gate rules");
+        foreach (var b in broken) Console.WriteLine($"  {b.Name}: {string.Join("; ", b.Problems)}");
         void Row(string name, Func<PhaseResult, double> f)
         {
             var v = solved.Select(r => f(r.Result)).Order().ToArray();

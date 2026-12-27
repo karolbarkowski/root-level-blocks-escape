@@ -41,8 +41,8 @@ public sealed class ShapeTable
     }
 }
 
-// Anchor from which a block leaves when dropped, and the floor cells its way out sweeps.
-public readonly record struct ExitPose(int Pos, UInt128 Sweep);
+// Anchor from which a block leaves when dropped, the floor cells its way out sweeps, and the gate (index) it uses.
+public readonly record struct ExitPose(int Pos, UInt128 Sweep, int Gate);
 
 public sealed class SolverPiece
 {
@@ -84,7 +84,7 @@ public sealed class PhaseSolver
                         if (solid[i] || owner[i] >= 0 && owner[i] != g) { clear = false; break; }
                         if (floor[i]) sweep |= UInt128.One << i;
                     }
-                if (clear) result.Add(new(y * w + x, sweep & ~table.Masks[y * w + x]));
+                if (clear) result.Add(new(y * w + x, sweep & ~table.Masks[y * w + x], g));
             }
         }
         return result.ToArray();

@@ -11,35 +11,27 @@
         "y": 0
       },
       {
+        "x": 1,
+        "y": 0
+      },
+      {
+        "x": 2,
+        "y": 0
+      },
+      {
+        "x": 3,
+        "y": 0
+      },
+      {
         "x": 4,
         "y": 0
       },
       {
-        "x": 5,
-        "y": 0
-      },
-      {
-        "x": 6,
-        "y": 0
-      },
-      {
         "x": 7,
         "y": 0
       },
       {
         "x": 0,
-        "y": 1
-      },
-      {
-        "x": 0,
-        "y": 2
-      },
-      {
-        "x": 0,
-        "y": 3
-      },
-      {
-        "x": 7,
         "y": 3
       },
       {
@@ -51,19 +43,7 @@
         "y": 4
       },
       {
-        "x": 3,
-        "y": 4
-      },
-      {
-        "x": 4,
-        "y": 4
-      },
-      {
         "x": 7,
-        "y": 6
-      },
-      {
-        "x": 0,
         "y": 7
       },
       {
@@ -71,70 +51,90 @@
         "y": 8
       },
       {
-        "x": 3,
+        "x": 4,
+        "y": 8
+      },
+      {
+        "x": 5,
+        "y": 8
+      },
+      {
+        "x": 6,
         "y": 8
       },
       {
         "x": 7,
         "y": 8
+      },
+      {
+        "x": 0,
+        "y": 7
+      },
+      {
+        "x": 5,
+        "y": 0
+      },
+      {
+        "x": 7,
+        "y": 1
+      },
+      {
+        "x": 0,
+        "y": 1
+      },
+      {
+        "x": 7,
+        "y": 4
       }
     ],
     "gates": [
       {
         "id": "g1",
-        "side": "right",
-        "start": 4,
+        "side": "left",
+        "start": 5,
         "length": 2,
-        "type": "horse",
-        "line": 7
+        "type": "sheep",
+        "line": 0
       },
       {
         "id": "g2",
+        "side": "top",
+        "start": 6,
+        "length": 1,
+        "type": "cow",
+        "line": 0
+      },
+      {
+        "id": "g3",
         "side": "right",
-        "start": 1,
+        "start": 2,
         "length": 2,
         "type": "cat",
         "line": 7
       },
       {
-        "id": "g3",
-        "side": "left",
-        "start": 5,
-        "length": 2,
-        "type": "chicken",
-        "line": 0
-      },
-      {
         "id": "g4",
-        "side": "bottom",
-        "start": 1,
-        "length": 2,
-        "type": "dog",
-        "line": 8
+        "side": "left",
+        "start": 2,
+        "length": 1,
+        "type": "horse",
+        "line": 0
       },
       {
         "id": "g5",
         "side": "bottom",
-        "start": 4,
+        "start": 1,
         "length": 3,
-        "type": "chicken",
+        "type": "pig",
         "line": 8
       },
       {
         "id": "g6",
         "side": "right",
-        "start": 7,
-        "length": 1,
-        "type": "cow",
+        "start": 5,
+        "length": 2,
+        "type": "sheep",
         "line": 7
-      },
-      {
-        "id": "g7",
-        "side": "top",
-        "start": 1,
-        "length": 3,
-        "type": "cow",
-        "line": 0
       }
     ],
     "boundaryMode": "enclosed"
@@ -152,19 +152,23 @@
           "y": 0
         },
         {
-          "x": 0,
+          "x": 2,
+          "y": 0
+        },
+        {
+          "x": 1,
           "y": 1
         }
       ],
       "position": {
-        "x": 2,
+        "x": 1,
         "y": 3
       },
       "types": [
-        "chicken"
+        "sheep"
       ],
       "axis": "free",
-      "frozenFor": 2
+      "frozenFor": 0
     },
     {
       "id": "b2",
@@ -176,18 +180,6 @@
         {
           "x": 1,
           "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
-        },
-        {
-          "x": 0,
-          "y": 2
-        },
-        {
-          "x": 1,
-          "y": 2
         }
       ],
       "position": {
@@ -195,10 +187,10 @@
         "y": 1
       },
       "types": [
-        "cow"
+        "sheep"
       ],
       "axis": "free",
-      "frozenFor": 2
+      "frozenFor": 3
     },
     {
       "id": "b3",
@@ -206,32 +198,16 @@
         {
           "x": 0,
           "y": 0
-        },
-        {
-          "x": 2,
-          "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
-        },
-        {
-          "x": 1,
-          "y": 1
-        },
-        {
-          "x": 2,
-          "y": 1
         }
       ],
       "position": {
-        "x": 4,
-        "y": 5
+        "x": 6,
+        "y": 2
       },
       "types": [
-        "chicken"
+        "horse"
       ],
-      "axis": "vertical",
+      "axis": "free",
       "frozenFor": 0
     },
     {
@@ -242,22 +218,18 @@
           "y": 0
         },
         {
-          "x": 1,
-          "y": 0
-        },
-        {
           "x": 0,
           "y": 1
         }
       ],
       "position": {
-        "x": 2,
-        "y": 6
+        "x": 6,
+        "y": 4
       },
       "types": [
         "cow"
       ],
-      "axis": "free",
+      "axis": "vertical",
       "frozenFor": 0
     },
     {
@@ -266,14 +238,26 @@
         {
           "x": 0,
           "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 2,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
         }
       ],
       "position": {
-        "x": 1,
-        "y": 6
+        "x": 2,
+        "y": 1
       },
       "types": [
-        "horse"
+        "cat"
       ],
       "axis": "free",
       "frozenFor": 0
@@ -288,14 +272,26 @@
         {
           "x": 1,
           "y": 0
+        },
+        {
+          "x": 2,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 2,
+          "y": 1
         }
       ],
       "position": {
-        "x": 4,
-        "y": 7
+        "x": 3,
+        "y": 4
       },
       "types": [
-        "cat"
+        "pig"
       ],
       "axis": "free",
       "frozenFor": 0
@@ -306,11 +302,19 @@
         {
           "x": 0,
           "y": 0
+        },
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
         }
       ],
       "position": {
-        "x": 1,
-        "y": 3
+        "x": 2,
+        "y": 5
       },
       "types": [
         "cat"
@@ -326,16 +330,16 @@
           "y": 0
         },
         {
-          "x": 1,
-          "y": 0
+          "x": 0,
+          "y": 1
         }
       ],
       "position": {
-        "x": 2,
-        "y": 5
+        "x": 4,
+        "y": 6
       },
       "types": [
-        "dog"
+        "cow"
       ],
       "axis": "free",
       "frozenFor": 0
@@ -346,18 +350,14 @@
         {
           "x": 0,
           "y": 0
-        },
-        {
-          "x": 0,
-          "y": 1
         }
       ],
       "position": {
-        "x": 2,
-        "y": 1
+        "x": 6,
+        "y": 3
       },
       "types": [
-        "horse"
+        "pig"
       ],
       "axis": "free",
       "frozenFor": 0
@@ -365,16 +365,16 @@
   ],
   "solution": [
     {
-      "block": "b5",
+      "block": "b7",
       "to": {
         "x": 1,
-        "y": 5
+        "y": 6
       }
     },
     {
-      "block": "b4",
+      "block": "b8",
       "to": {
-        "x": 1,
+        "x": 6,
         "y": 6
       }
     },
@@ -382,55 +382,111 @@
       "block": "b6",
       "to": {
         "x": 2,
+        "y": 5
+      }
+    },
+    {
+      "block": "b9",
+      "to": {
+        "x": 3,
         "y": 7
+      }
+    },
+    {
+      "block": "b1",
+      "to": {
+        "x": 4,
+        "y": 3
+      }
+    },
+    {
+      "block": "b5",
+      "to": {
+        "x": 1,
+        "y": 1
       }
     },
     {
       "block": "b3",
       "to": {
-        "x": 4,
+        "x": 1,
+        "y": 2
+      }
+    },
+    {
+      "block": "b6",
+      "to": {
+        "x": 3,
         "y": 6
       }
     },
     {
-      "block": "b8",
+      "block": "b1",
       "to": {
-        "x": 4,
-        "y": 5
+        "x": 3,
+        "y": 4
       }
     },
     {
       "block": "b5",
       "to": {
-        "x": 6,
-        "y": 4
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 5,
-        "y": 2
-      }
-    },
-    {
-      "block": "b9",
-      "to": {
         "x": 4,
         "y": 2
       }
     },
     {
-      "block": "b7",
+      "block": "b1",
+      "to": {
+        "x": 4,
+        "y": 3
+      }
+    },
+    {
+      "block": "b2",
+      "to": {
+        "x": 1,
+        "y": 5
+      }
+    },
+    {
+      "block": "b1",
+      "to": {
+        "x": 3,
+        "y": 3
+      }
+    },
+    {
+      "block": "b4",
       "to": {
         "x": 6,
         "y": 1
       }
     },
     {
-      "block": "b4",
+      "block": "b8",
+      "to": {
+        "x": 6,
+        "y": 1
+      }
+    },
+    {
+      "block": "b1",
       "to": {
         "x": 1,
+        "y": 3
+      }
+    },
+    {
+      "block": "b6",
+      "to": {
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "block": "b1",
+      "to": {
+        "x": 4,
         "y": 5
       }
     },
@@ -438,98 +494,42 @@
       "block": "b6",
       "to": {
         "x": 2,
-        "y": 6
-      }
-    },
-    {
-      "block": "b8",
-      "to": {
-        "x": 1,
-        "y": 7
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 4,
-        "y": 5
-      }
-    },
-    {
-      "block": "b9",
-      "to": {
-        "x": 6,
-        "y": 4
-      }
-    },
-    {
-      "block": "b1",
-      "to": {
-        "x": 1,
-        "y": 2
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 3,
         "y": 1
+      }
+    },
+    {
+      "block": "b7",
+      "to": {
+        "x": 5,
+        "y": 2
       }
     },
     {
       "block": "b6",
       "to": {
-        "x": 5,
-        "y": 1
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 3,
-        "y": 5
-      }
-    },
-    {
-      "block": "b1",
-      "to": {
-        "x": 5,
+        "x": 1,
         "y": 6
-      }
-    },
-    {
-      "block": "b2",
-      "to": {
-        "x": 1,
-        "y": 1
-      }
-    },
-    {
-      "block": "b4",
-      "to": {
-        "x": 1,
-        "y": 1
       }
     }
   ],
   "analysis": {
     "recipe": "jigsaw",
-    "score": 98.9,
+    "score": 96.2,
     "targetSetup": 12,
     "setupMoves": 12,
     "deepestPhase": 3,
     "phaseDepths": [
       3,
-      1,
       2,
       2,
       1,
-      2,
       1,
       0,
+      2,
+      1,
       0
     ],
     "solutionMoves": 21,
-    "label": "jigsaw \u00B7 312212100"
+    "label": "jigsaw \u00B7 322110210"
   }
 }
